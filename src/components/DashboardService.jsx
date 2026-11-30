@@ -25,9 +25,9 @@ function RosterModal({ initial, onClose }) {
   }, [day]);
   const rows = useMemo(() => {
     const k = q.trim().toLowerCase();
-    return (doc_?.rows || []).filter((r) => !k || r.slice(0, 7).join(' ').toLowerCase().includes(k));
+    return (doc_?.rows || []).filter((r) => !k || r.slice(0, 8).join(' ').toLowerCase().includes(k));
   }, [doc_, q]);
-  const exp = () => exportXlsx(rows.map((r, i) => ({ 'ลำดับ': i + 1, 'HN/PID': r[0], 'ชื่อ-สกุล': r[1], 'อายุ': r[2], 'เพศ': SEX[r[3]] || '', 'หมู่บ้าน': r[4], 'สิทธิ': r[5], 'รหัสวินิจฉัย': r[6] })), 'ผู้รับบริการ', `ผู้รับบริการ_${day}`);
+  const exp = () => exportXlsx(rows.map((r, i) => ({ 'ลำดับ': i + 1, 'HN/PID': r[0], 'ชื่อ-สกุล': r[1], 'เลขบัตรประชาชน': r[7] || '', 'อายุ': r[2], 'เพศ': SEX[r[3]] || '', 'หมู่บ้าน': r[4], 'สิทธิ': r[5], 'รหัสวินิจฉัย': r[6] })), 'ผู้รับบริการ', `ผู้รับบริการ_${day}`);
   return (
     <Modal wide title={`รายชื่อผู้รับบริการ ${fmtDate(day)}`} onClose={onClose}
       footer={<button className="btn btn-outline" disabled={!rows.length} onClick={exp}><FileSpreadsheet className="h-4 w-4" /> ส่งออก Excel</button>}>
@@ -35,7 +35,7 @@ function RosterModal({ initial, onClose }) {
         <div className="w-44"><ThaiDateInput value={day} onChange={(v) => v && setDay(v)} yearsBack={3} yearsForward={0} /></div>
         <button className="btn btn-outline !px-2.5 !py-1.5 text-sm" onClick={() => setDay(todayStr())}>วันนี้</button>
         <button className="btn btn-outline !px-2.5 !py-1.5 text-sm" onClick={() => setDay(addDays(todayStr(), -1))}>เมื่อวาน</button>
-        <input className="input min-w-0 flex-1 basis-40 !py-1.5" placeholder="พิมพ์ชื่อ / หมู่บ้าน / สิทธิ / รหัสโรค" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาในรายชื่อ" />
+        <input className="input min-w-0 flex-1 basis-40 !py-1.5" placeholder="พิมพ์ชื่อ / เลขบัตร / หมู่บ้าน / สิทธิ / รหัสโรค" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาในรายชื่อ" />
       </div>
       {doc_ === undefined ? <Spinner /> : doc_ === null ? (
         <p className="py-10 text-center text-slate-400">ยังไม่มีรายชื่อของวันนี้ในระบบ (ตรวจว่าสคริปต์ซิงก์บนเครื่อง JHCIS เป็นรุ่นใหม่แล้ว และกด "ประมวลผลทันที")</p>
@@ -48,17 +48,18 @@ function RosterModal({ initial, onClose }) {
               <li key={`${r[0]}-${i}`} className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
                 <div className="flex items-baseline justify-between gap-2"><b className="min-w-0 truncate">{i + 1}. {r[1]}</b><span className="shrink-0 text-xs text-slate-500">{r[2] !== '' ? `${r[2]} ปี` : ''} {SEX[r[3]] || ''}</span></div>
                 <div className="text-xs text-slate-500">{[r[4], r[5]].filter(Boolean).join(' · ')}</div>
+                {r[7] && <div className="text-xs tabular-nums text-slate-500">บัตร {r[7]}</div>}
                 {r[6] && <div className="text-xs text-sky-700">{r[6]}</div>}
               </li>
             ))}
           </ul>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full text-sm">
-              <thead><tr className="border-b text-left text-slate-500"><th className="p-1.5">#</th><th className="p-1.5">ชื่อ-สกุล</th><th className="p-1.5">อายุ</th><th className="p-1.5">เพศ</th><th className="p-1.5">หมู่บ้าน</th><th className="p-1.5">สิทธิ</th><th className="p-1.5">รหัสวินิจฉัย</th></tr></thead>
+              <thead><tr className="border-b text-left text-slate-500"><th className="p-1.5">#</th><th className="p-1.5">ชื่อ-สกุล</th><th className="p-1.5">เลขบัตรประชาชน</th><th className="p-1.5">อายุ</th><th className="p-1.5">เพศ</th><th className="p-1.5">หมู่บ้าน</th><th className="p-1.5">สิทธิ</th><th className="p-1.5">รหัสวินิจฉัย</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={`${r[0]}-${i}`} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="p-1.5 tabular-nums text-slate-400">{i + 1}</td><td className="p-1.5 font-medium">{r[1]}</td><td className="p-1.5 tabular-nums">{r[2]}</td><td className="p-1.5">{SEX[r[3]] || ''}</td><td className="p-1.5">{r[4]}</td><td className="p-1.5">{r[5]}</td><td className="p-1.5 text-sky-700">{r[6]}</td>
+                    <td className="p-1.5 tabular-nums text-slate-400">{i + 1}</td><td className="p-1.5 font-medium">{r[1]}</td><td className="p-1.5 tabular-nums">{r[7] || ''}</td><td className="p-1.5 tabular-nums">{r[2]}</td><td className="p-1.5">{SEX[r[3]] || ''}</td><td className="p-1.5">{r[4]}</td><td className="p-1.5">{r[5]}</td><td className="p-1.5 text-sky-700">{r[6]}</td>
                   </tr>
                 ))}
               </tbody>
