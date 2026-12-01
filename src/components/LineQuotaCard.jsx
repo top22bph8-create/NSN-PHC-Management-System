@@ -84,6 +84,8 @@ export default function LineQuotaCard() {
                   {full && <div className="mt-1 text-xs font-medium text-red-600">โควตาเต็ม</div>}
                 </>
               ) : <div className="text-sm text-slate-600">ไม่จำกัดจำนวน (ใช้ไป {x.used} ข้อความ)</div>}
+              {x.group && x.group.ok === true && <div className="mt-1 text-xs text-emerald-700">✓ บอทช่องนี้อยู่ในกลุ่มแจ้งเตือน</div>}
+              {x.group && x.group.ok === false && <div className="mt-1 text-xs font-medium text-red-600">⚠ บอทช่องนี้ไม่อยู่ในกลุ่มแจ้งเตือน (HTTP {x.group.status}) — ส่งไม่ได้ ให้เชิญบอทเข้ากลุ่มอีกครั้ง</div>}
             </div>
           );
         })}
