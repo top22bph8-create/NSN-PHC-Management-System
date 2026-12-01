@@ -84,8 +84,9 @@ export default function LineQuotaCard() {
                   {full && <div className="mt-1 text-xs font-medium text-red-600">โควตาเต็ม</div>}
                 </>
               ) : <div className="text-sm text-slate-600">ไม่จำกัดจำนวน (ใช้ไป {x.used} ข้อความ)</div>}
-              {x.group && x.group.ok === true && <div className="mt-1 text-xs text-emerald-700">✓ บอทช่องนี้อยู่ในกลุ่มแจ้งเตือน</div>}
-              {x.group && x.group.ok === false && <div className="mt-1 text-xs font-medium text-red-600">⚠ บอทช่องนี้ไม่อยู่ในกลุ่มแจ้งเตือน (HTTP {x.group.status}) — ส่งไม่ได้ ให้เชิญบอทเข้ากลุ่มอีกครั้ง</div>}
+              {x.group && x.group.ok === true && <div className="mt-1 text-xs text-emerald-700">✓ บอทช่องนี้อยู่ในกลุ่มแจ้งเตือนตอนนี้</div>}
+              {x.group && x.group.ok === false && !isAct && <div className="mt-1 text-xs text-slate-500">บอทช่องนี้ไม่ได้อยู่ในกลุ่ม (ปกติ — กลุ่มมีบอทได้ครั้งละ 1 ตัว) ถ้าจะใช้ช่องนี้ ให้เอาบอทตัวปัจจุบันออกจากกลุ่มแล้วเชิญตัวนี้เข้าแทน</div>}
+              {x.group && x.group.ok === false && isAct && <div className="mt-1 text-xs font-medium text-red-600">⚠ ช่องที่ตั้งให้ใช้ส่งอยู่ ไม่มีบอทอยู่ในกลุ่ม (HTTP {x.group.status}) — ส่งไม่ได้ ตรวจว่าบอทตัวไหนอยู่ในกลุ่มจริง</div>}
             </div>
           );
         })}
