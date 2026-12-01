@@ -21,6 +21,7 @@ import PPFee from './pages/PPFee';
 import NcdScreening from './pages/NcdScreening';
 import IronProgram from './pages/IronProgram';
 import NcdAsmPublic from './pages/NcdAsmPublic';
+import IronAsmPublic from './pages/IronAsmPublic';
 import ThaiBooking from './pages/ThaiBooking';
 import ThaiBookingPublic from './pages/ThaiBookingPublic';
 import PrintThaiQr from './pages/PrintThaiQr';
@@ -266,6 +267,7 @@ export default function App() {
         <Routes>
           {/* หน้าสาธารณะ (ไม่ต้องล็อกอิน): จองคิวแพทย์แผนไทยผ่าน QR Code + ป้าย QR สำหรับพิมพ์ */}
           <Route path="/ncd-asm" element={<NcdAsmPublic />} />
+          <Route path="/iron-asm" element={<IronAsmPublic />} />
           <Route path="/book-thai" element={<ThaiBookingPublic />} />
           <Route path="/tele/:token" element={<TelemedJoin />} />
           <Route path="/satisfaction" element={<SurveyPublic />} />
