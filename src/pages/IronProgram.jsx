@@ -1,8 +1,8 @@
 // โครงการแก้ไขใสไม่ซีด: จ่ายยาเสริมธาตุเหล็ก+โฟลิก หญิง 13–45 ปี (80 บาท/ปี) + คัดกรอง NCD
 // บันทึกในคอลเลกชัน ncdScreenings (program='iron') → เจ้าหน้าที่ "ส่งเข้าคิว" → เครื่อง JHCIS รัน iron-writeback เขียนเป็นวิสิตใหม่ (ปิดสิทธิเองใน JHCIS)
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
-import { BadgeCheck, Copy, DatabaseZap, Download, FileSpreadsheet, Pill, Plus, QrCode, Search, Trash2 } from 'lucide-react';
+import { BadgeCheck, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, Plus, QrCode, RefreshCw, Search, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -22,9 +22,9 @@ const EMPTY = () => ({ cid: '', name: '', birthDate: '', villageNo: '', houseNo:
 const ST = { pending: ['รอส่งเข้าคิว', 'bg-slate-100 text-slate-700'], queued: ['อยู่ในคิว JHCIS', 'bg-sky-100 text-sky-800'], done: ['บันทึกใน JHCIS แล้ว', 'bg-emerald-100 text-emerald-800'], error: ['มีข้อผิดพลาด', 'bg-red-100 text-red-800'] };
 
 
-function IronForm({ villages, onClose, onSaved }) {
+function IronForm({ villages, init, onClose, onSaved }) {
   const { profile } = useAuth();
-  const [f, setF] = useState(EMPTY()); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ ...EMPTY(), ...(init || {}) }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const age = ageFromBirth(f.birthDate, f.screenDate ? new Date(f.screenDate) : new Date());
   const bmi = calcBmi(f.weight, f.height);
@@ -47,7 +47,7 @@ function IronForm({ villages, onClose, onSaved }) {
   };
   const inp = 'input w-full';
   return (
-    <Modal wide title="บันทึกโครงการยาเสริมธาตุเหล็ก (หญิง 13–45 ปี)" onClose={onClose}
+    <Modal wide title="🌸 บันทึก โครงการสาวไทยแก้มแดง" onClose={onClose}
       footer={<div className="space-y-2">{err && <div role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{err}</div>}<button className="btn btn-primary w-full" onClick={save} disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button></div>}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -94,85 +94,144 @@ function QrModal({ villages, onClose }) {
   );
 }
 
-// เป้าหมายรายหมู่บ้าน: ทำแล้ว (JHCIS มีค่าบริการ 14001 ปีงบนี้ หรือบันทึกในแอปแล้ว) / ยังไม่ทำ
-function Targets({ villages }) {
-  const [st, setSt] = useState(null); const [err, setErr] = useState(''); const [v, setV] = useState(''); const [qrOpen, setQrOpen] = useState(false); const [busy, setBusy] = useState(false);
-  const load = async (no = v) => { setBusy(true); setErr(''); try { setSt(await ironTargetStatus(no ? { v: no } : {})); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
-  useEffect(() => { load(''); /* eslint-disable-next-line */ }, []);
+
+const B = 'inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition active:scale-95 disabled:opacity-50';
+const BTN_P = `${B} bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-600 hover:to-pink-600`;
+const BTN_O = `${B} bg-white text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50`;
+const ageOf = (b) => { const x = String(b || '').split('-').map(Number); if (!x[0]) return ''; const n = new Date(); let a = n.getFullYear() - x[0]; if (n.getMonth() + 1 < x[1] || (n.getMonth() + 1 === x[1] && n.getDate() < x[2])) a -= 1; return a; };
+const norm = (t) => String(t || '').replace(/\s+/g, '').toLowerCase();
+const STAT = { jh: ['รับแล้ว (JHCIS)', 'bg-emerald-100 text-emerald-800'], app: ['บันทึกในแอปแล้ว', 'bg-sky-100 text-sky-800'], '': ['ยังไม่ได้รับ', 'bg-rose-100 text-rose-700'] };
+
+// โหลดสถานะเป้าหมาย (ยอดรายหมู่ + รายชื่อของหมู่ที่เลือก)
+function useStatus() {
+  const [st, setSt] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const load = useCallback(async (v) => { setBusy(true); setErr(''); try { setSt(await ironTargetStatus(v ? { v } : {})); } catch (e) { setErr(e.message); } finally { setBusy(false); } }, []);
+  useEffect(() => { load(''); }, [load]);
+  return { st, err, busy, load };
+}
+
+function Bar({ pct }) { return <div className="h-2 overflow-hidden rounded-full bg-rose-100"><div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-pink-500 transition-all" style={{ width: `${Math.min(100, pct)}%` }} /></div>; }
+
+// ภาพรวม: การ์ดสรุป + การ์ดรายหมู่บ้าน + ปุ่ม QR
+function Overview({ st, err, busy, load, villages, goRecord }) {
+  const [qrOpen, setQrOpen] = useState(false);
   const vName = (no) => (villages || []).find((x) => x.no === String(no))?.name || '';
   const rows = st ? Object.entries(st.villages).sort((a, b) => Number(a[0]) - Number(b[0])) : [];
   const sum = rows.reduce((a, [, c]) => ({ t: a.t + c.total, d: a.d + c.jh + c.appOnly }), { t: 0, d: 0 });
-  const todo = (st?.people || []).filter((p) => !p.status);
-  const ageOf = (b) => { const x = String(b || '').split('-').map(Number); if (!x[0]) return ''; const n = new Date(); let a = n.getFullYear() - x[0]; if (n.getMonth() + 1 < x[1] || (n.getMonth() + 1 === x[1] && n.getDate() < x[2])) a -= 1; return a; };
-  const exportTodo = () => exportXlsx((st.people || []).map((p, i) => ({ 'ลำดับ': i + 1, 'ชื่อ-สกุล': p.name, 'อายุ': ageOf(p.birth), 'บ้านเลขที่': p.hno, 'เลขบัตร (ปิดบัง)': p.mask, 'สถานะ': p.status === 'jh' ? 'รับแล้ว (JHCIS)' : p.status === 'app' ? 'บันทึกในแอปแล้ว' : 'ยังไม่ได้รับ' })), `หมู่${v}`, `เป้าหมายยาเหล็ก_หมู่${v}_${vName(v)}`);
+  const pct = sum.t ? Math.round((sum.d / sum.t) * 100) : 0;
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn-outline" onClick={() => setQrOpen(true)}><QrCode className="h-4 w-4" /> QR อสม. รายหมู่บ้าน</button>
-        <button className="btn-outline" onClick={() => load(v)} disabled={busy}>รีเฟรช</button>
+        <button className={BTN_P} onClick={() => setQrOpen(true)}><QrCode className="h-5 w-5" /> QR สำหรับ อสม. รายหมู่บ้าน</button>
+        <button className={BTN_O} onClick={() => load('')} disabled={busy}><RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} /> รีเฟรช</button>
         {st?.asOf && <span className="text-xs text-slate-500">รายชื่อจาก JHCIS ณ {st.asOf} · ปีงบประมาณเริ่ม {fmtDate(st.fy)}</span>}
       </div>
       {err && <div role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{err}</div>}
-      {!st ? <Spinner /> : !rows.length ? <EmptyState title="ยังไม่มีรายชื่อกลุ่มเป้าหมาย" hint="ให้เครื่อง JHCIS รัน iron-targets.bat เพื่อส่งรายชื่อหญิง 13–45 ปีรายหมู่บ้าน" /> : (
-        <div className="overflow-x-auto rounded-xl border bg-white">
-          <table className="w-full text-sm"><thead className="bg-slate-50 text-left"><tr><th className="p-2">หมู่บ้าน</th><th className="p-2 text-right">เป้าหมาย</th><th className="p-2 text-right">ทำแล้ว</th><th className="p-2 text-right">ยังไม่ทำ</th><th className="p-2 text-right">%</th><th className="p-2" /></tr></thead>
-            <tbody>{rows.map(([no, c]) => { const d = c.jh + c.appOnly; return (
-              <tr key={no} className={`border-t ${String(v) === no ? 'bg-rose-50' : ''}`}><td className="p-2">ม.{no} {vName(no)}</td><td className="p-2 text-right">{c.total}</td><td className="p-2 text-right text-emerald-700">{d}</td><td className="p-2 text-right font-semibold text-rose-700">{c.total - d}</td><td className="p-2 text-right">{c.total ? Math.round((d / c.total) * 100) : 0}%</td>
-                <td className="p-2 text-right"><button className="btn-outline !py-1 text-xs" onClick={() => { setV(no); load(no); }}>ดูรายชื่อ</button></td></tr>); })}
-              <tr className="border-t bg-slate-50 font-semibold"><td className="p-2">รวม</td><td className="p-2 text-right">{sum.t}</td><td className="p-2 text-right text-emerald-700">{sum.d}</td><td className="p-2 text-right text-rose-700">{sum.t - sum.d}</td><td className="p-2 text-right">{sum.t ? Math.round((sum.d / sum.t) * 100) : 0}%</td><td /></tr></tbody></table>
-        </div>)}
-      {v && st?.people?.length > 0 && (
-        <div className="space-y-2 rounded-xl border bg-white p-3">
-          <div className="flex flex-wrap items-center gap-2"><b>หมู่ {v} {vName(v)}</b><Badge className="bg-rose-100 text-rose-800">ยังไม่ได้รับ {todo.length}</Badge><button className="btn-outline ml-auto !py-1 text-xs" onClick={exportTodo}><FileSpreadsheet className="h-4 w-4" /> ส่งออก Excel</button></div>
-          <ul className="divide-y text-sm">{st.people.map((p) => (<li key={p.id} className="flex flex-wrap items-center gap-2 py-1.5"><span className="font-medium">{p.name}</span><span className="text-xs text-slate-500">อายุ {ageOf(p.birth)} ปี · บ้านเลขที่ {p.hno || '-'} · {p.mask || 'ไม่มีเลขบัตร'}</span>
-            <Badge className={p.status === 'jh' ? 'bg-emerald-100 text-emerald-800' : p.status === 'app' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}>{p.status === 'jh' ? 'รับแล้ว (JHCIS)' : p.status === 'app' ? 'บันทึกในแอปแล้ว' : 'ยังไม่ได้รับ'}</Badge></li>))}</ul>
-        </div>)}
+      {!st ? <Spinner /> : !rows.length ? <EmptyState title="ยังไม่มีรายชื่อกลุ่มเป้าหมาย" hint="ให้เครื่อง JHCIS รัน iron-targets.bat เพื่อส่งรายชื่อหญิง 13–45 ปีรายหมู่บ้าน" /> : (<>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[['เป้าหมายทั้งหมด', sum.t, '👩', 'from-pink-50 to-rose-50 text-rose-800'], ['ทำแล้ว', sum.d, '✅', 'from-emerald-50 to-teal-50 text-emerald-800'], ['ยังไม่ทำ', sum.t - sum.d, '💗', 'from-amber-50 to-orange-50 text-orange-800'], ['ความครอบคลุม', `${pct}%`, '🌸', 'from-fuchsia-50 to-pink-50 text-fuchsia-800']].map(([t, n, e, c]) => (
+            <div key={t} className={`rounded-2xl bg-gradient-to-br ${c} p-4 shadow-sm ring-1 ring-black/5`}><div className="text-2xl">{e}</div><div className="text-3xl font-extrabold">{n}</div><div className="text-xs font-medium opacity-80">{t}</div></div>))}
+        </div>
+        <Bar pct={pct} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map(([no, c]) => { const d = c.jh + c.appOnly; const p = c.total ? Math.round((d / c.total) * 100) : 0; return (
+            <div key={no} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-rose-100">
+              <div className="flex items-center justify-between"><div className="font-bold text-slate-800">🏡 หมู่ {no} {vName(no)}</div><span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">{p}%</span></div>
+              <div className="my-2"><Bar pct={p} /></div>
+              <div className="flex justify-between text-sm"><span>เป้าหมาย <b>{c.total}</b></span><span className="text-emerald-700">ทำแล้ว <b>{d}</b></span><span className="text-rose-700">ยังไม่ทำ <b>{c.total - d}</b></span></div>
+              <button className={`${BTN_O} mt-3 w-full !py-2`} onClick={() => goRecord(no)}>ดูรายชื่อ / บันทึก</button>
+            </div>); })}
+        </div>
+      </>)}
       {qrOpen && <QrModal villages={villages} onClose={() => setQrOpen(false)} />}
     </div>
   );
 }
 
+// บันทึก: เลือกหมู่บ้าน → รายชื่อ "ยังไม่ทำ / ทำแล้ว" + ค้นหาชื่อ → กดชื่อเพื่อบันทึก
+function RecordTab({ st, load, villages, v, setV, onPick, onManual }) {
+  const [sub, setSub] = useState('todo'); const [q, setQ] = useState('');
+  const vs = Object.keys(st?.villages || {}).sort((a, b) => Number(a) - Number(b));
+  const vName = (no) => (villages || []).find((x) => x.no === String(no))?.name || '';
+  useEffect(() => { if (v) load(v); /* eslint-disable-next-line */ }, [v]);
+  const all = st?.people || []; const todo = all.filter((p) => !p.status); const done = all.filter((p) => p.status);
+  const shown = useMemo(() => { const nq = norm(q); return (sub === 'todo' ? todo : done).filter((p) => !nq || norm(p.name).includes(nq) || String(p.hno || '').includes(q.trim())); }, [all, sub, q]); // eslint-disable-line
+  const exportList = () => exportXlsx(all.map((p, i) => ({ 'ลำดับ': i + 1, 'ชื่อ-สกุล': p.name, 'อายุ': ageOf(p.birth), 'บ้านเลขที่': p.hno, 'เลขบัตร (ปิดบัง)': p.mask, 'สถานะ': STAT[p.status][0] })), `หมู่${v}`, `สาวไทยแก้มแดง_หมู่${v}_${vName(v)}`);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="เลือกหมู่บ้าน">
+        {vs.map((no) => { const c = st.villages[no]; return <button key={no} aria-pressed={v === no} onClick={() => { setV(no); setQ(''); }} className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 transition ${v === no ? 'bg-rose-500 text-white ring-rose-500' : 'bg-white text-slate-700 ring-slate-200 hover:bg-rose-50'}`}>หมู่ {no}<span className="ml-1 text-xs opacity-80">{c.total - c.jh - c.appOnly}/{c.total}</span></button>; })}
+      </div>
+      {!v ? <div className="rounded-2xl bg-rose-50 p-6 text-center text-sm text-rose-800">👆 เลือกหมู่บ้านด้านบนเพื่อดูรายชื่อ — ตัวเลขคือ ยังไม่ทำ/เป้าหมาย</div> : (
+        <div className="space-y-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-rose-100">
+          <div className="flex flex-wrap items-center gap-2"><b className="text-slate-800">🏡 หมู่ {v} {vName(v)}</b>
+            <button className={`${BTN_O} ml-auto !py-1.5 text-xs`} onClick={exportList} disabled={!all.length}><FileSpreadsheet className="h-4 w-4" /> ส่งออก Excel</button>
+            <button className={`${BTN_O} !py-1.5 text-xs`} onClick={onManual}><Plus className="h-4 w-4" /> นอกรายชื่อ (กรอกเอง)</button></div>
+          <div className="flex gap-2" role="tablist">
+            {[['todo', `💗 ยังไม่ทำ (${todo.length})`], ['done', `✅ ทำแล้ว (${done.length})`]].map(([k, t]) => <button key={k} role="tab" aria-selected={sub === k} onClick={() => setSub(k)} className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold ${sub === k ? (k === 'todo' ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white') : 'bg-slate-100 text-slate-600'}`}>{t}</button>)}
+          </div>
+          <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className="input w-full !pl-9" placeholder="🔍 ค้นหาชื่อ-สกุล หรือบ้านเลขที่" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" aria-label="ค้นหารายชื่อ" /></div>
+          {!st?.people ? <Spinner /> : !shown.length ? <div className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">{all.length ? 'ไม่พบรายชื่อตามเงื่อนไข' : 'ยังไม่มีรายชื่อของหมู่นี้'}</div> : (
+            <ul className="divide-y">{shown.slice(0, 200).map((p) => { const [t, c] = STAT[p.status]; return (
+              <li key={p.id}>
+                <button type="button" disabled={!!p.status} onClick={() => onPick(p)} className={`flex w-full items-center gap-3 py-2.5 text-left ${p.status ? 'cursor-default' : 'active:bg-rose-50'}`}>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-pink-100 text-lg">{p.status ? '✅' : '👩'}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-slate-500">อายุ {ageOf(p.birth)} ปี · บ้านเลขที่ {p.hno || '-'} · {p.mask || 'ไม่มีเลขบัตร'}</span></span>
+                  <Badge className={c}>{t}</Badge>{!p.status && <span className="rounded-lg bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white">บันทึก</span>}
+                </button></li>); })}</ul>)}
+          {shown.length > 200 && <div className="text-center text-xs text-slate-500">แสดง 200 รายแรก — พิมพ์ชื่อเพื่อกรอง</div>}
+        </div>)}
+    </div>
+  );
+}
+
 export default function IronProgram() {
-  const villages = useVillages(); const [rows, setRows] = useState(null); const [form, setForm] = useState(false); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [tab, setTab] = useState('target');
+  const villages = useVillages(); const { st, err, busy, load } = useStatus();
+  const [rows, setRows] = useState(null); const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [qbusy, setQbusy] = useState(false); const [msg, setMsg] = useState(''); const [tab, setTab] = useState('overview'); const [v, setV] = useState('');
   useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.program === 'iron').sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)))), () => setRows([])), []);
   const list = useMemo(() => (rows || []).filter((r) => !q || `${r.name} ${r.cid}`.includes(q.trim())), [rows, q]);
   // รายการของ อสม. ต้องให้เจ้าหน้าที่ "ตรวจแล้ว" ก่อนจึงเข้าคิวได้ · 2Q ผิดปกติไม่เข้าคิว (ลง JHCIS เอง)
   const sendable = (r) => r.jhcis === 'pending' && !(r.q2a || r.q2b || r.q3) && (r.source !== 'asm' || r.review === 'approved');
   const toQueue = (rows || []).filter(sendable); const waiting = (rows || []).filter((r) => r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending').length;
   const queueAll = async () => {
-    setBusy(true); setMsg('');
+    setQbusy(true); setMsg('');
     try { for (let i = 0; i < toQueue.length; i += 400) { const b = writeBatch(db); toQueue.slice(i, i + 400).forEach((r) => b.update(doc(db, 'ncdScreenings', r.id), { jhcis: 'queued', queuedAt: serverTimestamp() })); await b.commit(); }
       await writeAudit({ action: 'update', module: 'iron-program', label: `ส่งเข้าคิว JHCIS ${toQueue.length} ราย` }); setMsg(`ส่งเข้าคิวแล้ว ${toQueue.length} ราย — ให้เครื่อง JHCIS รัน iron-writeback.bat`); }
-    catch (e) { setMsg('ไม่สำเร็จ: ' + (e.code || e.message)); } finally { setBusy(false); }
+    catch (e) { setMsg('ไม่สำเร็จ: ' + (e.code || e.message)); } finally { setQbusy(false); }
   };
   const approve = (r) => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' });
+  const pick = (p) => setForm({ cid: p.cid || '', name: p.name, birthDate: p.birth || '', villageNo: v, houseNo: p.hno || '' });
+  const goRecord = (no) => { setV(no); setTab('record'); };
+  const TABS = [['overview', '🌸 ภาพรวม / QR อสม.'], ['record', '📝 บันทึก'], ['records', `📋 รายการที่บันทึก / คิว JHCIS${rows ? ` (${rows.length})` : ''}`]];
   return (
     <div className="space-y-4">
-      <PageHeader icon={Pill} emoji="💊" title="โครงการแก้ไขใสไม่ซีด (ยาเสริมธาตุเหล็ก)" subtitle="หญิงอายุ 13–45 ปี · Ferrous + Folic · คัดกรอง NCD · บันทึกเข้า JHCIS (80 บาท/ครั้ง/ปี)" />
-      <div role="tablist" className="flex gap-2">
-        {[['target', 'เป้าหมายรายหมู่บ้าน / QR อสม.'], ['records', `รายการที่บันทึก${rows ? ` (${rows.length})` : ''}`]].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-rose-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>{t}</button>)}
+      <PageHeader icon={Heart} emoji="🌸" tone="from-rose-500 via-pink-500 to-orange-400" title="โครงการ “สาวไทยแก้มแดง”" subtitle="ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง” 🩷 · หญิงอายุ 13–45 ปี · ยาเสริมธาตุเหล็ก + โฟลิก · คัดกรอง NCD" />
+      <div role="tablist" className="flex flex-wrap gap-2">
+        {TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition ${tab === k ? 'bg-gradient-to-r from-rose-500 to-pink-500 text-white' : 'bg-white text-slate-700 ring-1 ring-rose-100 hover:bg-rose-50'}`}>{t}</button>)}
       </div>
-      {tab === 'target' ? <Targets villages={villages} /> : (<>
+      {tab === 'overview' && <Overview st={st} err={err} busy={busy} load={load} villages={villages} goRecord={goRecord} />}
+      {tab === 'record' && <RecordTab st={st} load={load} villages={villages} v={v} setV={setV} onPick={pick} onManual={() => setForm({ villageNo: v })} />}
+      {tab === 'records' && (<>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="btn btn-primary" onClick={() => setForm(true)}><Plus className="h-4 w-4" /> บันทึกรายใหม่</button>
-          <button className="btn-outline" onClick={queueAll} disabled={busy || !toQueue.length}><DatabaseZap className="h-4 w-4" /> ส่งเข้าคิว JHCIS ({toQueue.length})</button>
+          <button className={BTN_P} onClick={() => setForm({})}><Plus className="h-4 w-4" /> บันทึกรายใหม่</button>
+          <button className={BTN_O} onClick={queueAll} disabled={qbusy || !toQueue.length}><DatabaseZap className="h-4 w-4" /> ส่งเข้าคิว JHCIS ({toQueue.length})</button>
           {waiting > 0 && <Badge className="bg-amber-100 text-amber-800">อสม. ส่งมารอตรวจสอบ {waiting}</Badge>}
           <div className="relative ml-auto w-full sm:w-64"><Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" /><input className="input w-full pl-8" placeholder="ค้นหาชื่อ/เลขบัตร" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
         </div>
         {msg && <div role="status" className="rounded-lg bg-sky-50 p-2 text-sm text-sky-800">{msg}</div>}
-        {rows === null ? <Spinner /> : !list.length ? <EmptyState title="ยังไม่มีรายการ" hint="กด “บันทึกรายใหม่” หรือรอ อสม. ส่งผ่าน QR" /> : (
+        {rows === null ? <Spinner /> : !list.length ? <EmptyState title="ยังไม่มีรายการ" hint="ไปแท็บ “บันทึก” เลือกรายชื่อ หรือรอ อสม. ส่งผ่าน QR" /> : (
           <div className="space-y-2">{list.map((r) => { const [t, c] = ST[r.jhcis] || ST.pending; return (
-            <div key={r.id} className="card flex flex-wrap items-center gap-2 p-3 text-sm">
+            <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-rose-100">
               <b>{r.name}</b><span className="text-slate-500">อายุ {r.age} ปี · หมู่ {r.villageNo} · {fmtDate(r.screenDate)}{r.source === 'asm' ? ` · ${r.screenedBy}` : ''}</span>
               <Badge className={c}>{t}</Badge>{(r.q2a || r.q2b || r.q3) && <Badge className="bg-amber-100 text-amber-800">2Q ผิดปกติ — ลง JHCIS เอง</Badge>}
-              {r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending' && <button className="btn-outline !py-1 text-xs" onClick={() => approve(r)}><BadgeCheck className="h-4 w-4" /> ตรวจแล้ว</button>}
+              {r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending' && <button className={`${BTN_O} !py-1 text-xs`} onClick={() => approve(r)}><BadgeCheck className="h-4 w-4" /> ตรวจแล้ว</button>}
               {r.jhcis === 'done' && r.jhcisVisitno && <span className="text-xs text-slate-500">visitno {r.jhcisVisitno}</span>}
               {r.jhcisError && <span className="w-full text-xs text-red-700">{r.jhcisError}</span>}
               {r.jhcis !== 'done' && <button className="ml-auto text-red-600" aria-label="ลบ" onClick={() => setDel(r)}><Trash2 className="h-4 w-4" /></button>}
             </div>); })}</div>)}
       </>)}
-      {form && <IronForm villages={villages} onClose={() => setForm(false)} onSaved={() => setForm(false)} />}
-      {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'iron-program', label: del.name }); setDel(null); }} />}
+      {form && <IronForm villages={villages} init={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
+      {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'iron-program', label: del.name }); setDel(null); load(v); }} />}
     </div>
   );
 }

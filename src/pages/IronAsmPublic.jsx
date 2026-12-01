@@ -37,8 +37,9 @@ export default function IronAsmPublic() {
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-slate-50">
       <div className="bg-gradient-to-r from-pink-600 to-rose-500 px-4 py-5 text-center text-white">
         <div className="flex justify-center"><Logo size={64} /></div>
-        <h1 className="mt-2 text-xl font-extrabold">โครงการแก้ไขใสไม่ซีด</h1>
-        <p className="text-sm opacity-90">ยาเสริมธาตุเหล็ก-โฟลิก หญิง 13–45 ปี</p>
+        <h1 className="mt-2 text-xl font-extrabold">🌸 โครงการ “สาวไทยแก้มแดง”</h1>
+        <p className="text-sm opacity-90">ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง” 🩷</p>
+        <p className="text-xs opacity-80">ยาเสริมธาตุเหล็ก-โฟลิก หญิง 13–45 ปี</p>
         <p className="mt-1 text-xs opacity-80">{ORG_SHORT} {ORG_UNDER}</p>
       </div>
       <div className="flex-1 space-y-4 p-4">
