@@ -16,7 +16,7 @@ import ThaiDateInput from '../components/ThaiDateInput';
 import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/ui';
 import { useVillages } from '../modules/outbreak/outbreakRefs';
 import IronFields, { Field } from './iron/IronFields';
-import PrintForms from './ncd/PrintForms';
+import PrintForms, { printOne } from './ncd/PrintForms';
 
 const EMPTY = () => ({ cid: '', name: '', birthDate: '', villageNo: '', houseNo: '', screenDate: todayStr(), screenPlace: 'community', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false,
   smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
@@ -145,7 +145,7 @@ function Overview({ st, err, busy, load, villages, goRecord }) {
             </div>); })}
         </div>
       </>)}
-      {printOpen && <PrintForms only={['iron']} onClose={() => setPrintOpen(false)} />}
+      {printOpen && <PrintForms only={['iron']} records={rows || []} onClose={() => setPrintOpen(false)} />}
       {qrOpen && <QrModal villages={villages} onClose={() => setQrOpen(false)} />}
     </div>
   );
@@ -230,7 +230,8 @@ export default function IronProgram() {
               {r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending' && <button className={`${BTN_O} !py-1 text-xs`} onClick={() => approve(r)}><BadgeCheck className="h-4 w-4" /> ตรวจแล้ว</button>}
               {r.jhcis === 'done' && r.jhcisVisitno && <span className="text-xs text-slate-500">visitno {r.jhcisVisitno}</span>}
               {r.jhcisError && <span className="w-full text-xs text-red-700">{r.jhcisError}</span>}
-              {r.jhcis !== 'done' && <button className="ml-auto text-red-600" aria-label="ลบ" onClick={() => setDel(r)}><Trash2 className="h-4 w-4" /></button>}
+              <button className="ml-auto text-slate-600" aria-label="พิมพ์แบบคัดกรองของรายนี้" title="พิมพ์แบบคัดกรอง (ข้อมูลของรายนี้)" onClick={() => printOne(r)}><Printer className="h-4 w-4" /></button>
+              {r.jhcis !== 'done' && <button className="text-red-600" aria-label="ลบ" onClick={() => setDel(r)}><Trash2 className="h-4 w-4" /></button>}
             </div>); })}</div>)}
       </>)}
       {form && <IronForm villages={villages} init={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}

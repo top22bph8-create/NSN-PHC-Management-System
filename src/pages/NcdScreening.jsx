@@ -13,7 +13,7 @@ import { fmtDate } from '../lib/thai';
 import { PageHeader } from '../components/Logo';
 import ScreenWizard from './ncd/ScreenWizard';
 import AuthenQueue from './ncd/AuthenQueue';
-import PrintForms from './ncd/PrintForms';
+import PrintForms, { printOne } from './ncd/PrintForms';
 import { ExportModal, JhcisModal, OVL, fyStartOf } from './ncd/NcdTools';
 import { deriveRow, feeStatus } from '../lib/ncdScreen';
 import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/ui';
@@ -182,6 +182,7 @@ export default function NcdScreening() {
                 {!!r.risks?.length && <div className="text-xs text-slate-500">ปัจจัยเสี่ยง: {r.risks.join(', ')}</div>}
               </div>
               {r.source === 'asm' && r.review !== 'approved' && <button className="btn-outline !py-2 text-xs" onClick={() => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' })}><BadgeCheck className="h-4 w-4" /> ตรวจแล้ว</button>}
+              {r.program !== 'iron' && <button className="btn-outline !p-2" aria-label="พิมพ์แบบคัดกรองของรายนี้" title="พิมพ์แบบคัดกรอง (ข้อมูลของรายนี้)" onClick={() => printOne(r)}><Printer className="h-4 w-4" /></button>}
               <button className="btn-outline !p-2" aria-label="แก้ไข" onClick={() => setForm(r)}><Pencil className="h-4 w-4" /></button>
               <button className="btn-outline !p-2 text-red-600" aria-label="ลบ" onClick={() => setDel(r)}><Trash2 className="h-4 w-4" /></button>
             </div>
@@ -193,7 +194,7 @@ export default function NcdScreening() {
       {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} />}
       {rosterNo && <VillageRoster no={rosterNo} name={(villages || []).find((v) => v.no === rosterNo)?.name} st={st} rows={rows} onClose={() => setRosterNo('')} onRefresh={() => setStTick((n) => n + 1)} />}
       {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} />}
-      {printOpen && <PrintForms onClose={() => setPrintOpen(false)} />}
+      {printOpen && <PrintForms records={list.filter((r) => r.program !== 'iron')} onClose={() => setPrintOpen(false)} />}
       {linkOpen && <AsmLinkModal villages={villages} onClose={() => setLinkOpen(false)} />}
       {del && <ConfirmDialog message={`ลบผลคัดกรองของ ${del.name}?`} onConfirm={remove} onCancel={() => setDel(null)} />}
     </div>
