@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import QRCode from 'qrcode';
-import { BadgeCheck, Copy, DatabaseZap, KeyRound, Download, FileSpreadsheet, HeartPulse, LayoutList, MapPinned, Pencil, Plus, QrCode, RefreshCw, Search, Trash2, Users } from 'lucide-react';
+import { BadgeCheck, Copy, Printer, DatabaseZap, KeyRound, Download, FileSpreadsheet, HeartPulse, LayoutList, MapPinned, Pencil, Plus, QrCode, RefreshCw, Search, Trash2, Users } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { normalizeRole } from '../lib/roles';
@@ -13,6 +13,7 @@ import { fmtDate } from '../lib/thai';
 import { PageHeader } from '../components/Logo';
 import ScreenWizard from './ncd/ScreenWizard';
 import AuthenQueue from './ncd/AuthenQueue';
+import PrintForms from './ncd/PrintForms';
 import { ExportModal, JhcisModal, OVL, fyStartOf } from './ncd/NcdTools';
 import { deriveRow, feeStatus } from '../lib/ncdScreen';
 import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/ui';
@@ -100,7 +101,7 @@ function VillageRoster({ no, name, st, rows, onClose, onRefresh }) {
 const OV = { normal: 'bg-emerald-100 text-emerald-800', risk: 'bg-yellow-100 text-yellow-800', suspect: 'bg-red-100 text-red-800' };
 
 export default function NcdScreening() {
-  const villages = useVillages(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin'; const [linkOpen, setLinkOpen] = useState(false);
+  const villages = useVillages(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin'; const [linkOpen, setLinkOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false);
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState(''); const [fOv, setFOv] = useState(''); const [fVil, setFVil] = useState(''); const [fAge, setFAge] = useState('');
   const [form, setForm] = useState(null); const [del, setDel] = useState(null);
@@ -135,6 +136,7 @@ export default function NcdScreening() {
         <button type="button" onClick={() => setExportOpen(true)} disabled={!rows.length} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50"><FileSpreadsheet className="h-5 w-5" /> รายงาน</button>
         <button type="button" onClick={() => setJhcisOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><DatabaseZap className="h-5 w-5" /> นำเข้า JHCIS</button>
         <button type="button" onClick={() => setAuthenOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><KeyRound className="h-5 w-5" /> คิวเปิดสิทธิ์ Authen{authenWait ? ` (${authenWait})` : ''}</button>
+        <button type="button" onClick={() => setPrintOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-md ring-1 ring-slate-200 hover:bg-slate-50"><Printer className="h-4 w-4" /> พิมพ์แบบคัดกรอง อสม.</button>
         {isSuper && <button type="button" onClick={() => setLinkOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-rose-700 shadow-md ring-1 ring-rose-200 transition hover:-translate-y-0.5 hover:shadow-lg"><QrCode className="h-5 w-5" /> ลิงก์ / QR อสม.</button>}
       </div>
       <div role="tablist" aria-label="มุมมองรายงาน" className="inline-flex rounded-2xl bg-slate-100 p-1 shadow-inner">
@@ -191,6 +193,7 @@ export default function NcdScreening() {
       {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} />}
       {rosterNo && <VillageRoster no={rosterNo} name={(villages || []).find((v) => v.no === rosterNo)?.name} st={st} rows={rows} onClose={() => setRosterNo('')} onRefresh={() => setStTick((n) => n + 1)} />}
       {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} />}
+      {printOpen && <PrintForms onClose={() => setPrintOpen(false)} />}
       {linkOpen && <AsmLinkModal villages={villages} onClose={() => setLinkOpen(false)} />}
       {del && <ConfirmDialog message={`ลบผลคัดกรองของ ${del.name}?`} onConfirm={remove} onCancel={() => setDel(null)} />}
     </div>

@@ -2,7 +2,7 @@
 // บันทึกในคอลเลกชัน ncdScreenings (program='iron') → เจ้าหน้าที่ "ส่งเข้าคิว" → เครื่อง JHCIS รัน iron-writeback เขียนเป็นวิสิตใหม่ (ปิดสิทธิเองใน JHCIS)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
-import { BadgeCheck, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, Plus, QrCode, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { BadgeCheck, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, Plus, Printer, QrCode, RefreshCw, Search, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -16,6 +16,7 @@ import ThaiDateInput from '../components/ThaiDateInput';
 import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/ui';
 import { useVillages } from '../modules/outbreak/outbreakRefs';
 import IronFields, { Field } from './iron/IronFields';
+import PrintForms from './ncd/PrintForms';
 
 const EMPTY = () => ({ cid: '', name: '', birthDate: '', villageNo: '', houseNo: '', screenDate: todayStr(), screenPlace: 'community', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false,
   smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
@@ -114,7 +115,7 @@ function Bar({ pct }) { return <div className="h-2 overflow-hidden rounded-full 
 
 // ภาพรวม: การ์ดสรุป + การ์ดรายหมู่บ้าน + ปุ่ม QR
 function Overview({ st, err, busy, load, villages, goRecord }) {
-  const [qrOpen, setQrOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false);
   const vName = (no) => (villages || []).find((x) => x.no === String(no))?.name || '';
   const rows = st ? Object.entries(st.villages).sort((a, b) => Number(a[0]) - Number(b[0])) : [];
   const sum = rows.reduce((a, [, c]) => ({ t: a.t + c.total, d: a.d + c.jh + c.appOnly }), { t: 0, d: 0 });
@@ -123,6 +124,7 @@ function Overview({ st, err, busy, load, villages, goRecord }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <button className={BTN_P} onClick={() => setQrOpen(true)}><QrCode className="h-5 w-5" /> QR สำหรับ อสม. รายหมู่บ้าน</button>
+        <button className={BTN_O} onClick={() => setPrintOpen(true)}><Printer className="h-4 w-4" /> พิมพ์แบบคัดกรอง อสม.</button>
         <button className={BTN_O} onClick={() => load('')} disabled={busy}><RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} /> รีเฟรช</button>
         {st?.asOf && <span className="text-xs text-slate-500">รายชื่อจาก JHCIS ณ {st.asOf} · ปีงบประมาณเริ่ม {fmtDate(st.fy)}</span>}
       </div>
@@ -143,6 +145,7 @@ function Overview({ st, err, busy, load, villages, goRecord }) {
             </div>); })}
         </div>
       </>)}
+      {printOpen && <PrintForms only={['iron']} onClose={() => setPrintOpen(false)} />}
       {qrOpen && <QrModal villages={villages} onClose={() => setQrOpen(false)} />}
     </div>
   );
