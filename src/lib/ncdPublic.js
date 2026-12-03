@@ -9,6 +9,7 @@ const call = (name) => async (data) => {
 export const ncdAsmInfo = call('ncdAsmInfo');
 export const ncdAsmSubmit = call('ncdAsmSubmit');
 export const ncdAsmRoster = call('ncdAsmRoster');
+export const ncdAsmFind = call('ncdAsmFind');
 export const ncdTargetStatus = call('ncdTargetStatus');
 export const ironAsmRoster = call('ironAsmRoster');
 export const ironAsmSubmit = call('ironAsmSubmit');

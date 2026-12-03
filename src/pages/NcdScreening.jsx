@@ -16,6 +16,7 @@ import AuthenQueue from './ncd/AuthenQueue';
 import PrintForms, { printOne } from './ncd/PrintForms';
 import { ExportModal, JhcisModal, OVL, fyStartOf } from './ncd/NcdTools';
 import { deriveRow, feeStatus } from '../lib/ncdScreen';
+import { isDigitQuery, searchPeople } from '../lib/personSearch';
 import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/ui';
 import { useVillages } from '../modules/outbreak/outbreakRefs';
 
@@ -75,17 +76,20 @@ function VillageRoster({ no, name, st, rows, onClose, onRefresh }) {
   const byId = useMemo(() => Object.fromEntries((rows || []).map((r) => [r.id, r])), [rows]);
   const people = st?.people || [];
   const cnt = { all: people.length, done: people.filter((p) => p.status).length, todo: people.filter((p) => !p.status).length };
-  const shown = people.filter((p) => (tab === 'all' || (tab === 'done' ? p.status : !p.status)) && (!q || `${p.name} ${p.hno}`.includes(q.trim())));
+  const byTab = people.filter((p) => tab === 'all' || (tab === 'done' ? p.status : !p.status));
+  const qd = String(q || '').replace(/\D/g, '');
+  // พิมพ์ชื่อ/นามสกุล 2 ตัวอักษรแรกก็พบ (มีชื่อใกล้เคียง) · พิมพ์ตัวเลข = บ้านเลขที่ หรือเลขท้ายบัตร (เลขบัตรปิดบัง)
+  const shown = !q.trim() ? byTab : isDigitQuery(q) || /^\d/.test(q.trim()) ? byTab.filter((p) => String(p.hno || '').includes(q.trim()) || (qd.length >= 3 && String(p.mask || '').replace(/\D/g, '').endsWith(qd))) : searchPeople(byTab, q, (p) => p.name, 80);
   return (
     <Modal title={`กลุ่มเป้าหมาย ม.${no} ${name || ''}`} onClose={onClose} footer={<><button className="btn btn-outline" onClick={onRefresh}><RefreshCw className="h-4 w-4" /> รีเฟรช</button><button className="btn btn-outline" onClick={onClose}>ปิด</button></>}>
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap gap-2">{[['todo', 'ยังไม่ทำ'], ['done', 'ทำแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-full px-3 py-1 text-xs font-bold ${tab === k ? (k === 'todo' ? 'bg-rose-600 text-white' : k === 'done' ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-white') : 'bg-slate-100 text-slate-600'}`}>{t} ({cnt[k]})</button>)}</div>
-        <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="ค้นหาชื่อหรือบ้านเลขที่" className="input pl-9" placeholder="ค้นหาชื่อ / บ้านเลขที่" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="ค้นหาชื่อหรือบ้านเลขที่" className="input pl-9" placeholder="ชื่อ/นามสกุล 2 ตัวอักษรแรก · บ้านเลขที่ · เลขท้ายบัตร" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {!st ? <Spinner /> : !people.length && !st.villages?.[no] ? <p className="rounded-xl bg-slate-100 p-4 text-center text-slate-500">ยังไม่มีรายชื่อเป้าหมายของหมู่นี้ (ต้องรันตัวซิงก์ที่เครื่อง JHCIS: sync.mjs --ncd-targets)</p> : (
           <ul className="max-h-[55vh] space-y-1 overflow-y-auto">
             {shown.map((p) => { const r = p.appId ? byId[p.appId] : null; return (
               <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-xl border p-2">
-                <div className="min-w-0 flex-1"><div className="font-semibold">{p.name}</div><div className="text-xs text-slate-500">{p.sex === 'M' ? 'ชาย' : 'หญิง'} · บ้านเลขที่ {p.hno || '-'} · {p.mask || 'ไม่มีเลขบัตร'}</div></div>
+                <div className="min-w-0 flex-1"><div className="font-semibold">{p.name}{q.trim() && p._score != null && p._score < 3 && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs font-bold text-amber-700">ใกล้เคียง</span>}</div><div className="text-xs text-slate-500">{p.sex === 'M' ? 'ชาย' : 'หญิง'} · บ้านเลขที่ {p.hno || '-'} · {p.mask || 'ไม่มีเลขบัตร'}</div></div>
                 {p.jh && <Badge className="bg-emerald-100 text-emerald-800">ทำแล้วใน JHCIS</Badge>}
                 {p.status === 'app' && <Badge className="bg-sky-100 text-sky-800">ทำในแอป{r ? ` · ${OVL[r.overall] || ''}` : ''}</Badge>}
                 {!p.status && <Badge className="bg-rose-100 text-rose-700">ยังไม่ทำ</Badge>}

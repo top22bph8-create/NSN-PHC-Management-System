@@ -17,6 +17,7 @@ import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/
 import { useVillages } from '../modules/outbreak/outbreakRefs';
 import IronFields, { Field } from './iron/IronFields';
 import PrintForms, { printOne } from './ncd/PrintForms';
+import { searchPeople } from '../lib/personSearch';
 
 const EMPTY = () => ({ cid: '', name: '', birthDate: '', villageNo: '', houseNo: '', screenDate: todayStr(), screenPlace: 'community', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false,
   smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
@@ -158,7 +159,7 @@ function RecordTab({ st, load, villages, v, setV, onPick, onManual }) {
   const vName = (no) => (villages || []).find((x) => x.no === String(no))?.name || '';
   useEffect(() => { if (v) load(v); /* eslint-disable-next-line */ }, [v]);
   const all = st?.people || []; const todo = all.filter((p) => !p.status); const done = all.filter((p) => p.status);
-  const shown = useMemo(() => { const nq = norm(q); return (sub === 'todo' ? todo : done).filter((p) => !nq || norm(p.name).includes(nq) || String(p.hno || '').includes(q.trim())); }, [all, sub, q]); // eslint-disable-line
+  const shown = useMemo(() => { const base = sub === 'todo' ? todo : done; const t = q.trim(); if (!t) return base; const dg = t.replace(/\D/g, ''); if (/^\d/.test(t)) return base.filter((p) => String(p.hno || '').includes(t) || (dg.length >= 4 && String(p.cid || '').includes(dg))); return searchPeople(base, t, (p) => p.name, 80); }, [all, sub, q]); // eslint-disable-line
   const exportList = () => exportXlsx(all.map((p, i) => ({ 'ลำดับ': i + 1, 'ชื่อ-สกุล': p.name, 'อายุ': ageOf(p.birth), 'บ้านเลขที่': p.hno, 'เลขบัตร (ปิดบัง)': p.mask, 'สถานะ': STAT[p.status][0] })), `หมู่${v}`, `สาวไทยแก้มแดง_หมู่${v}_${vName(v)}`);
   return (
     <div className="space-y-3">
@@ -192,7 +193,7 @@ export default function IronProgram() {
   const villages = useVillages(); const { st, err, busy, load } = useStatus();
   const [rows, setRows] = useState(null); const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [qbusy, setQbusy] = useState(false); const [msg, setMsg] = useState(''); const [tab, setTab] = useState('overview'); const [v, setV] = useState('');
   useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.program === 'iron').sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)))), () => setRows([])), []);
-  const list = useMemo(() => (rows || []).filter((r) => !q || `${r.name} ${r.cid}`.includes(q.trim())), [rows, q]);
+  const list = useMemo(() => { const t = q.trim(); if (!t) return rows || []; if (/^\d/.test(t)) return (rows || []).filter((r) => String(r.cid || '').includes(t.replace(/\D/g, ''))); return searchPeople(rows || [], t, (r) => r.name, 200); }, [rows, q]);
   // รายการของ อสม. ต้องให้เจ้าหน้าที่ "ตรวจแล้ว" ก่อนจึงเข้าคิวได้ · 2Q ผิดปกติไม่เข้าคิว (ลง JHCIS เอง)
   const sendable = (r) => r.jhcis === 'pending' && !(r.q2a || r.q2b || r.q3) && (r.source !== 'asm' || r.review === 'approved');
   const toQueue = (rows || []).filter(sendable); const waiting = (rows || []).filter((r) => r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending').length;
