@@ -241,7 +241,7 @@ export default function NcdScreening() {
       )}
       {form && <ScreenWizard init={form} villages={villages} existing={rows} onClose={() => setForm(null)} onSaved={() => setForm(null)} />}
       {exportOpen && <ExportModal rows={rows} filtered={list} villages={villages} target={target} onClose={() => setExportOpen(false)} />}
-      {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} />}
+      {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} onAuthen={() => { setJhcisOpen(false); setAuthenOpen(true); }} />}
       {rosterNo && <VillageRoster no={rosterNo} name={(villages || []).find((v) => v.no === rosterNo)?.name} st={st} rows={rows} onClose={() => setRosterNo('')} onRefresh={() => setStTick((n) => n + 1)} />}
       {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} />}
       {pickOpen && <PickTodo villages={villages} defaultVillage={fVil} onClose={() => setPickOpen(false)} onManual={() => { setPickOpen(false); setForm({}); }} onPick={(init) => { setPickOpen(false); setForm(init); }} />}

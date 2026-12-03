@@ -18,7 +18,7 @@ import { useVillages } from '../modules/outbreak/outbreakRefs';
 import IronFields, { Field } from './iron/IronFields';
 import PrintForms, { printOne } from './ncd/PrintForms';
 import { searchPeople } from '../lib/personSearch';
-import { ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener } from '../lib/jhcisStaff';
+import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener } from '../lib/jhcisStaff';
 
 const EMPTY = () => ({ cid: '', name: '', birthDate: '', villageNo: '', houseNo: '', screenDate: todayStr(), screenPlace: 'community', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false,
   smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
@@ -200,7 +200,7 @@ export default function IronProgram() {
   const toQueue = (rows || []).filter(sendable); const waiting = (rows || []).filter((r) => r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending').length;
   const staff = useJhcisStaff(); const [scr, setScr] = useState(lastScreener());
   const queueAll = async () => {
-    const sp = (staff.list || []).find((x) => x.username === scr);
+    const sp = (staff.list || []).find((x) => x.username === (scr || staff.def));
     setQbusy(true); setMsg('');
     try { for (let i = 0; i < toQueue.length; i += 400) { const b = writeBatch(db); toQueue.slice(i, i + 400).forEach((r) => b.update(doc(db, 'ncdScreenings', r.id), { jhcis: 'queued', queuedAt: serverTimestamp(), ...(sp && !r.screener?.username ? { screener: { username: sp.username, name: sp.name || '', provider: sp.provider || '' } } : {}) })); await b.commit(); }
       if (sp) rememberScreener(sp.username);
@@ -222,7 +222,8 @@ export default function IronProgram() {
       {tab === 'records' && (<>
         <div className="flex flex-wrap items-center gap-2">
           <button className={BTN_P} onClick={() => setForm({})}><Plus className="h-4 w-4" /> บันทึกรายใหม่</button>
-          <div className="min-w-56"><ScreenerSelect id="ir-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} /></div>
+          <div className="min-w-56"><ScreenerSelect id="ir-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} def={staff.def} /></div>
+          <ScreenerDefaultButton className={BTN_O} />
           <button className={BTN_O} onClick={queueAll} disabled={qbusy || !toQueue.length}><DatabaseZap className="h-4 w-4" /> นำเข้า JHCIS ({toQueue.length})</button>
           {waiting > 0 && <Badge className="bg-amber-100 text-amber-800">อสม. ส่งมารอตรวจสอบ {waiting}</Badge>}
           <div className="relative ml-auto w-full sm:w-64"><input className="input w-full" placeholder="ค้นหาชื่อ/เลขบัตร" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>

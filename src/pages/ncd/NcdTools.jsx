@@ -1,7 +1,7 @@
 // เครื่องมือรายงาน NCD: ส่งออก Excel (ทั้งหมด / แยกรายหมู่บ้าน / ใบรหัสสำหรับคีย์ JHCIS) และหน้าต่าง "นำเข้า JHCIS"
 import { useMemo, useState } from 'react';
 import { deleteField, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener, staffLabel } from '../../lib/jhcisStaff';
+import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener, staffLabel } from '../../lib/jhcisStaff';
 import { CheckCircle2, ClipboardList, DatabaseZap, Download, FileSpreadsheet, FileText, MapPinned, Send, User } from 'lucide-react';
 import { db } from '../../firebase';
 import { todayStr } from '../../lib/thai';
@@ -147,15 +147,21 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
 }
 
 // "นำเข้า JHCIS": เฟสนี้ยังไม่เขียนลงฐาน JHCIS — จัดคิวรายการที่ตรวจแล้ว + ดาวน์โหลดใบรหัสไปคีย์เอง; ตัวเขียนกลับอัตโนมัติจะตามมาหลังทดสอบบนฐานสำเนา
-export function JhcisModal({ rows, onClose }) {
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+const sameDay = (ts) => { try { const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null; return !!d && d.toDateString() === new Date().toDateString(); } catch { return false; } };
+const fmtC = (c) => String(c || '').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5');
+export function JhcisModal({ rows, onClose, onAuthen }) {
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [chk, setChk] = useState(false);
   const staff = useJhcisStaff(); const [scr, setScr] = useState(lastScreener());
   const ready = useMemo(() => rows.filter((r) => r.jhcis !== 'done' && (r.source !== 'asm' || r.review === 'approved')), [rows]);
-  const waiting = rows.filter((r) => r.jhcis !== 'done' && r.source === 'asm' && r.review !== 'approved').length;
+  const waiting = rows.filter((r) => r.jhcis !== 'done' && r.source === 'asm' && r.review !== 'approved');
   const toQueue = ready.filter((r) => r.jhcis !== 'queued'); const queued = ready.length - toQueue.length;
   const errs = rows.filter((r) => r.jhcis === 'error');
-  const sp = (staff.list || []).find((x) => x.username === scr);
+  const doneToday = rows.filter((r) => r.jhcis === 'done' && sameDay(r.jhcisAt)).length;
+  const doneAll = rows.filter((r) => r.jhcis === 'done').length;
+  const pending = rows.filter((r) => r.jhcis !== 'done'); // คงค้างทั้งหมด (ยังไม่เข้า JHCIS)
+  const effScr = scr || staff.def; const sp = (staff.list || []).find((x) => x.username === effScr);
   const noScr = toQueue.filter((r) => !r.screener?.username).length;
+  const reason = (r) => (r.jhcis === 'error' ? `ผิดพลาด: ${r.jhcisError || '-'}` : r.source === 'asm' && r.review !== 'approved' ? 'รอเจ้าหน้าที่ตรวจสอบ (อสม.)' : r.jhcis === 'queued' ? 'อยู่ในคิว — รอเครื่อง JHCIS รัน ncd-import.bat' : !r.cid || String(r.cid).length !== 13 ? 'ยังไม่ส่งเข้าคิว · ไม่มีเลขบัตร 13 หลัก (เขียนลง JHCIS ไม่ได้)' : 'ยังไม่ส่งเข้าคิว — กดนำเข้า JHCIS');
   // นำเข้า JHCIS ในปุ่มเดียว: ใส่ผู้คัดกรอง (เฉพาะรายการที่ยังไม่ระบุ) + เข้าคิวส่ง — เครื่อง JHCIS จะเขียนลงฐานตามคิวและแจ้งผลกลับ
   const importNow = async () => {
     setBusy(true); setMsg('');
@@ -163,22 +169,40 @@ export function JhcisModal({ rows, onClose }) {
       const todo = [...toQueue, ...errs];
       for (let i = 0; i < todo.length; i += 400) {
         const b = writeBatch(db);
-        todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
+        todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
         await b.commit();
       }
       if (sp) rememberScreener(sp.username);
-      setMsg(`ส่งเข้าคิวนำเข้า JHCIS แล้ว ${todo.length} รายการ — เครื่อง JHCIS จะเขียนลงฐานเมื่อรันตัวนำเข้า (ncd-import.bat หรือโหมดอัตโนมัติ)`);
+      setMsg(`ส่งเข้าคิวนำเข้า JHCIS แล้ว ${todo.length} รายการ — เครื่อง JHCIS จะเขียนลงฐานเมื่อรัน ncd-import.bat`);
     } catch (e) { setMsg(e.message || 'ไม่สำเร็จ'); } finally { setBusy(false); }
+  };
+  const copyCids = async () => {
+    const list = pending.filter((r) => String(r.cid || '').length === 13); const t = list.map((r) => r.cid).join('\n');
+    try { await navigator.clipboard.writeText(t); setMsg(`คัดลอกเลขบัตร ${list.length} ราย (จากคงค้าง ${pending.length}${pending.length - list.length ? ` · ไม่มีเลขบัตร ${pending.length - list.length}` : ''}) แล้ว — นำไปกรอกใน QM smart เพื่อเปิดสิทธิ์ (ต้องได้รับความยินยอมจากผู้รับบริการ)`); }
+    catch { setMsg('คัดลอกไม่ได้ — เปิดคิว Authen แล้วคัดลอกทีละราย'); }
   };
   return (
     <Modal title="นำเข้า JHCIS" onClose={onClose} footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
       <div className="space-y-3 text-sm">
-        <div className="grid grid-cols-4 gap-2 text-center">
-          {[['พร้อมนำเข้า', toQueue.length, 'bg-emerald-50 text-emerald-700'], ['อยู่ในคิว', queued, 'bg-sky-50 text-sky-700'], ['รอตรวจสอบก่อน', waiting, 'bg-amber-50 text-amber-700'], ['ผิดพลาด', errs.length, 'bg-red-50 text-red-700']].map(([l, v, t]) => <div key={l} className={`rounded-xl p-3 ${t}`}><div className="text-2xl font-extrabold tabular-nums">{v}</div><div className="text-xs">{l}</div></div>)}
+        <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+          {[['นำเข้าสำเร็จวันนี้', doneToday, 'bg-emerald-50 text-emerald-700'], ['คงค้าง (ยังไม่เข้า JHCIS)', pending.length, pending.length ? 'bg-amber-50 text-amber-700' : 'bg-slate-50 text-slate-500'], ['อยู่ในคิว', queued, 'bg-sky-50 text-sky-700'], ['ผิดพลาด', errs.length, 'bg-red-50 text-red-700']].map(([l, v, t]) => <div key={l} className={`rounded-xl p-3 ${t}`}><div className="text-2xl font-extrabold tabular-nums">{v}</div><div className="text-xs">{l}</div></div>)}
         </div>
-        <ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} />
+        <p className="text-xs text-slate-500">สำเร็จทั้งหมดสะสม {doneAll} ราย · คงค้างแยกเป็น พร้อมนำเข้า {toQueue.length} · รอตรวจสอบ อสม. {waiting.length} · อยู่ในคิว {queued} · ผิดพลาด {errs.length}</p>
+        <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} def={staff.def} /></div><ScreenerDefaultButton /></div>
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
         <button type="button" className="btn btn-primary !h-14 w-full text-base" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-5 w-5" /> {busy ? 'กำลังส่ง...' : `นำเข้า JHCIS (${toQueue.length + errs.length} รายการ)`}</button>
+        {pending.length > 0 && (
+          <div className="space-y-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+            <div className="font-semibold text-amber-900">มีรายการคงค้าง {pending.length} ราย</div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={() => setChk((v) => !v)}><CheckCircle2 className="h-4 w-4" /> {chk ? 'ซ่อนผลตรวจสอบ' : 'ตรวจสอบ'}</button>
+              <button type="button" className="btn btn-primary !py-1.5 text-xs" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> นำเข้า</button>
+              <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={copyCids}><ClipboardList className="h-4 w-4" /> คัดลอกเลขบัตร → ขอเปิดสิทธิ์ Authen</button>
+              {onAuthen && <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={onAuthen}><User className="h-4 w-4" /> เปิดคิว Authen</button>}
+            </div>
+            {chk && <ul className="max-h-56 space-y-1 overflow-y-auto text-xs">{pending.slice(0, 200).map((r) => <li key={r.id} className="rounded-lg bg-white p-2 ring-1 ring-amber-100"><b>{r.name}</b> <span className="font-mono text-slate-500">{fmtC(r.cid) || 'ไม่มีเลขบัตร'}</span><div className="text-slate-600">{reason(r)}</div></li>)}{pending.length > 200 && <li className="text-slate-500">…และอีก {pending.length - 200} ราย</li>}</ul>}
+          </div>
+        )}
         {msg && <div className="flex items-start gap-2 text-emerald-700" role="status"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{msg}</span></div>}
         {errs.length > 0 && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-800 ring-1 ring-red-200">ผิดพลาดล่าสุด: {errs.slice(0, 3).map((r) => `${r.name}: ${r.jhcisError || '-'}`).join(' · ')} (กดนำเข้าอีกครั้งเพื่อลองใหม่)</div>}
         <Opt icon={ClipboardList} tone="bg-gradient-to-br from-violet-500 to-purple-600" title="ดาวน์โหลดใบรหัสคีย์ JHCIS (สำรอง)" desc={`รายการพร้อมส่ง ${ready.length} รายการ`} busy={false} onClick={() => exportWorkbook('jhcis', ready, [], null, '')} />

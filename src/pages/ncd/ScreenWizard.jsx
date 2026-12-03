@@ -88,7 +88,7 @@ export default function ScreenWizard({ init, villages, existing, onClose, onSave
       // เจ้าหน้าที่บันทึกเอง: สร้างคำขอเปิดสิทธิ์ Authen (ถ้าติ๊ก) — ไม่ทับคำขอเดิมที่มีสถานะแล้ว
       const reqAuthen = f.authenReq && f.authenConsent && !init?.authen?.status;
       delete data.authenReq; delete data.authenConsent;
-      { const sp = (staff.list || []).find((x) => x.username === scr); if (sp) { data.screener = { username: sp.username, name: sp.name || '', provider: sp.provider || '' }; rememberScreener(sp.username); } }
+      { const sp = (staff.list || []).find((x) => x.username === (scr || staff.def)); if (sp) { data.screener = { username: sp.username, name: sp.name || '', provider: sp.provider || '' }; rememberScreener(sp.username); } }
       if (reqAuthen) data.authen = { status: 'requested', consent: true, phone: f.phone, requestedBy: profile?.name || profile?.email || '', requestedAt: serverTimestamp() };
       if (init?.id) { await updateDoc(doc(db, 'ncdScreenings', init.id), { ...data, updatedAt: serverTimestamp() }); await writeAudit({ action: 'update', module: 'ncd-screening', docId: init.id, label: data.name }); }
       else { const r = await addDoc(collection(db, 'ncdScreenings'), { ...data, jhcis: 'pending', screenedBy: profile?.name || profile?.email || '', createdAt: serverTimestamp() }); await writeAudit({ action: 'create', module: 'ncd-screening', docId: r.id, label: data.name }); }
@@ -194,7 +194,7 @@ export default function ScreenWizard({ init, villages, existing, onClose, onSave
                 </>)}
               </div>
             )}
-            {!onSubmit && <ScreenerSelect id="ncd-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} />}
+            {!onSubmit && <ScreenerSelect id="ncd-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} def={staff.def} />}
             <div><label htmlFor="ncd-note" className="mb-1 block text-sm font-medium">หมายเหตุ</label><textarea id="ncd-note" rows={2} className="input" value={f.note} onChange={(e) => s('note')(e.target.value)} /></div>
           </>)}
           {err && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200" role="alert">{err}</div>}
