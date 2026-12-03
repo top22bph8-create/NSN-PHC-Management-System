@@ -1,6 +1,7 @@
 // เครื่องมือรายงาน NCD: ส่งออก Excel (ทั้งหมด / แยกรายหมู่บ้าน / ใบรหัสสำหรับคีย์ JHCIS) และหน้าต่าง "นำเข้า JHCIS"
 import { useMemo, useState } from 'react';
 import { deleteField, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import SyncNowButton from '../../components/SyncNowButton';
 import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener, staffLabel } from '../../lib/jhcisStaff';
 import { CheckCircle2, ClipboardList, DatabaseZap, Download, FileSpreadsheet, FileText, MapPinned, Send, User } from 'lucide-react';
 import { db } from '../../firebase';
@@ -176,6 +177,16 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
       setMsg(`ส่งเข้าคิวนำเข้า JHCIS แล้ว ${todo.length} รายการ — เครื่อง JHCIS จะเขียนลงฐานเมื่อรัน ncd-import.bat`);
     } catch (e) { setMsg(e.message || 'ไม่สำเร็จ'); } finally { setBusy(false); }
   };
+  // ปุ่ม "นำเข้า JHCIS ทันที": ใส่ผู้คัดกรอง + เข้าคิว แล้วสั่งให้เครื่อง JHCIS เขียนลงฐานจริงต่อเลย (ผ่านตัวรอรับคำสั่ง run-watch.bat)
+  const queueThen = async () => {
+    const todo = [...toQueue, ...errs];
+    for (let i = 0; i < todo.length; i += 400) {
+      const b = writeBatch(db);
+      todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
+      await b.commit();
+    }
+    if (sp) rememberScreener(sp.username);
+  };
   const copyCids = async () => {
     const list = pending.filter((r) => String(r.cid || '').length === 13); const t = list.map((r) => r.cid).join('\n');
     try { await navigator.clipboard.writeText(t); setMsg(`คัดลอกเลขบัตร ${list.length} ราย (จากคงค้าง ${pending.length}${pending.length - list.length ? ` · ไม่มีเลขบัตร ${pending.length - list.length}` : ''}) แล้ว — นำไปกรอกใน QM smart เพื่อเปิดสิทธิ์ (ต้องได้รับความยินยอมจากผู้รับบริการ)`); }
@@ -190,7 +201,12 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
         <p className="text-xs text-slate-500">สำเร็จทั้งหมดสะสม {doneAll} ราย · คงค้างแยกเป็น พร้อมนำเข้า {toQueue.length} · รอตรวจสอบ อสม. {waiting.length} · อยู่ในคิว {queued} · ผิดพลาด {errs.length}</p>
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} def={staff.def} /></div><ScreenerDefaultButton /></div>
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
-        <button type="button" className="btn btn-primary !h-14 w-full text-base" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-5 w-5" /> {busy ? 'กำลังส่ง...' : `นำเข้า JHCIS (${toQueue.length + errs.length} รายการ)`}</button>
+        <div className="space-y-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
+          <SyncNowButton kinds={['ncdimport']} label={`ลงฐาน JHCIS ทันที (${pending.length} ราย)`} doneText="ลงฐาน JHCIS ล่าสุด" disabled={!pending.length || waiting.length === pending.length} before={queueThen} />
+          <p className="text-xs text-emerald-900">กดแล้วระบบส่งเข้าคิว และสั่งเครื่อง JHCIS เขียนลงฐานจริงทันที (ตรวจซ้ำรายเดิมให้ ไม่แก้/ลบข้อมูลเดิม มีไฟล์ย้อนกลับ) — ต้องเปิด run-watch.bat ค้างไว้ที่เครื่อง JHCIS สถานะ “เครื่อง JHCIS พร้อมรับคำสั่ง” ต้องเป็นสีเขียว</p>
+          <SyncNowButton kinds={['staffsync']} label="ดึงรายชื่อเจ้าหน้าที่จาก JHCIS" doneText="ดึงรายชื่อล่าสุด" />
+        </div>
+        <button type="button" className="btn btn-outline w-full" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง...' : `ส่งเข้าคิวอย่างเดียว (${toQueue.length + errs.length} รายการ) — ยังไม่ลงฐาน`}</button>
         {pending.length > 0 && (
           <div className="space-y-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
             <div className="font-semibold text-amber-900">มีรายการคงค้าง {pending.length} ราย</div>

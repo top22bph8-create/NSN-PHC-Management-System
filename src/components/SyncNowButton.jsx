@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, Loader2, PlugZap, RefreshCw, X } from 'luc
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 
-const LABEL = { service: 'สถิติบริการ', rights: 'ทะเบียนสิทธิ', pp: 'ผลงาน P&P', targets: 'รายชื่อเป้าหมาย P&P' };
+const LABEL = { service: 'สถิติบริการ', rights: 'ทะเบียนสิทธิ', pp: 'ผลงาน P&P', targets: 'รายชื่อเป้าหมาย P&P', ncdimport: 'นำเข้า JHCIS', staffsync: 'รายชื่อเจ้าหน้าที่' };
 const STALE_MS = 3 * 60 * 1000; // คำขอค้างเกิน 3 นาที ถือว่าเครื่อง JHCIS ไม่ตอบสนอง
 const ONLINE_MS = 90 * 1000; // ตัวรอรับคำสั่งส่งสัญญาณทุก 15 วินาที — เงียบเกิน 90 วินาทีถือว่าหยุดเชื่อมต่อ
 const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : 0);
@@ -86,7 +86,7 @@ export function JhcisLinkStatus({ watch, now }) {
   );
 }
 
-export default function SyncNowButton({ kinds, className = '' }) {
+export default function SyncNowButton({ kinds, className = '', label = '', before = null, icon = null, doneText = '', disabled = false }) {
   const { profile } = useAuth(); const [reqs, setReqs] = useState({}); const [watch, setWatch] = useState(null); const [now, setNow] = useState(Date.now()); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const key = kinds.join(',');
   useEffect(() => { const offs = kinds.map((k) => onSnapshot(doc(db, 'syncRequests', k), (s) => setReqs((x) => ({ ...x, [k]: s.exists() ? s.data() : null })), () => {})); return () => offs.forEach((f) => f()); }, [key]); // eslint-disable-line
@@ -102,13 +102,13 @@ export default function SyncNowButton({ kinds, className = '' }) {
   const online = useLinkState(watch, now).online;
   const go = async () => {
     setBusy(true); setErr('');
-    try { await Promise.all(kinds.map((k) => setDoc(doc(db, 'syncRequests', k), { status: 'pending', requestedAt: serverTimestamp(), requestedBy: profile?.email || '', message: '', kind: k }))); }
+    try { if (before) await before(); await Promise.all(kinds.map((k) => setDoc(doc(db, 'syncRequests', k), { status: 'pending', requestedAt: serverTimestamp(), requestedBy: profile?.email || '', message: '', kind: k }))); }
     catch (e) { setErr('ส่งคำขอไม่สำเร็จ: ' + (e.code || e.message)); } finally { setBusy(false); }
   };
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
-      <button type="button" className="btn btn-primary" onClick={go} disabled={busy || st.active} title="สั่งให้เครื่อง JHCIS ดึงข้อมูลล่าสุดขึ้นระบบทันที">
-        {busy || st.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} {st.running ? 'กำลังประมวลผล…' : st.active ? 'รอเครื่อง JHCIS รับคำสั่ง…' : 'ประมวลผลทันที'}
+      <button type="button" className="btn btn-primary" onClick={go} disabled={busy || st.active || disabled} title="สั่งให้เครื่อง JHCIS ดึงข้อมูลล่าสุดขึ้นระบบทันที">
+        {busy || st.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} {st.running ? 'กำลังประมวลผล…' : st.active ? 'รอเครื่อง JHCIS รับคำสั่ง…' : (label || 'ประมวลผลทันที')}
       </button>
       <JhcisLinkStatus watch={watch} now={now} />
       <span className="text-xs text-slate-500">
@@ -116,7 +116,7 @@ export default function SyncNowButton({ kinds, className = '' }) {
           : st.stale && !online ? <b className="text-amber-700">⚠️ คำสั่งค้างอยู่ — จะประมวลผลให้เองทันทีที่เชื่อมต่อ JHCIS ได้</b>
           : st.stale ? <b className="text-amber-700">⚠️ เครื่อง JHCIS ยังไม่ตอบสนองคำสั่งล่าสุด — กดใหม่อีกครั้ง</b>
           : st.failed && !st.active ? <b className="text-red-600">❌ ประมวลผลไม่สำเร็จ: {st.failed.message || 'ดูไฟล์ sync.log บนเครื่อง JHCIS'}</b>
-          : st.last ? <>✅ ประมวลผลล่าสุด {hhmm(st.last.finishedAt)} น.</>
+          : st.last ? <>✅ {doneText || 'ประมวลผลล่าสุด'} {hhmm(st.last.finishedAt)} น.</>
           : <>ประมวลผล: {kinds.map((k) => LABEL[k]).join(' + ')}</>}
       </span>
     </div>);
