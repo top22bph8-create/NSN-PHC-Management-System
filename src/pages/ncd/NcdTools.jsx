@@ -1,6 +1,8 @@
 // เครื่องมือรายงาน NCD: ส่งออก Excel (ทั้งหมด / แยกรายหมู่บ้าน / ใบรหัสสำหรับคีย์ JHCIS) และหน้าต่าง "นำเข้า JHCIS"
-import { useMemo, useState } from 'react';
-import { deleteField, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
+import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
+import { useAuth } from '../../context/AuthContext';
+import { normalizeRole } from '../../lib/roles';
 import SyncNowButton from '../../components/SyncNowButton';
 import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener, staffLabel } from '../../lib/jhcisStaff';
 import { CheckCircle2, ClipboardList, DatabaseZap, Download, FileSpreadsheet, FileText, MapPinned, Send, User } from 'lucide-react';
@@ -101,6 +103,7 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
   return (
     <Modal title="รายงาน NCD" onClose={onClose} footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
       <div className="space-y-3">
+        <ImportAll rows={rows} compact />
         <H>📊 ภาพรวม</H>
         <Opt icon={FileSpreadsheet} tone="bg-gradient-to-br from-emerald-500 to-teal-600" title="Excel — ทั้งหมด" desc={`ตามตัวกรองที่เลือกอยู่ตอนนี้ ${filtered.length} รายการ · 1 ชีต`} busy={busy === 'all'} onClick={() => run('all', filtered)} />
         <Opt icon={MapPinned} tone="bg-gradient-to-br from-sky-500 to-blue-600" title="Excel — แยกรายหมู่บ้านทุกหมู่" desc={`สรุปความครอบคลุมรายหมู่ + 1 ชีตต่อหมู่บ้าน (ข้อมูลทั้งหมด ${rows.length} รายการ)`} busy={busy === 'village'} onClick={() => run('village', rows)} />
@@ -148,6 +151,39 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
 }
 
 // "นำเข้า JHCIS": เฟสนี้ยังไม่เขียนลงฐาน JHCIS — จัดคิวรายการที่ตรวจแล้ว + ดาวน์โหลดใบรหัสไปคีย์เอง; ตัวเขียนกลับอัตโนมัติจะตามมาหลังทดสอบบนฐานสำเนา
+// ปุ่มเดียวทำครบ: ดึงรายชื่อเจ้าหน้าที่ + ส่งเข้าคิว + ลงฐาน JHCIS (NCD และโครงการสาวไทยแก้มแดง) · ตั้ง "นำเข้าอัตโนมัติ" ครั้งเดียวได้ — ไม่ต้องจำว่าต้องกดอะไร
+export function ImportAll({ rows, compact = false }) {
+  const staff = useJhcisStaff(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin';
+  const [auto, setAuto] = useState(null); const [aerr, setAerr] = useState('');
+  useEffect(() => onSnapshot(doc(db, 'settings', 'ncdAuto'), (d) => setAuto(d.exists() ? d.data() : {}), () => setAuto({})), []);
+  const sp = (staff.list || []).find((x) => x.username === (lastScreener() || staff.def)) || (staff.list || []).find((x) => x.username === staff.def);
+  const pend = rows.filter((r) => r.jhcis !== 'done');
+  const toQueue = pend.filter((r) => r.jhcis !== 'queued' && (r.source !== 'asm' || r.review === 'approved'));
+  const errs = pend.filter((r) => r.jhcis === 'error');
+  const before = async () => {
+    const todo = [...toQueue.filter((r) => r.jhcis !== 'error'), ...errs];
+    for (let i = 0; i < todo.length; i += 400) {
+      const b = writeBatch(db);
+      todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
+      await b.commit();
+    }
+  };
+  const toggle = async () => { setAerr(''); try { await setDoc(doc(db, 'settings', 'ncdAuto'), { enabled: !auto?.enabled, by: profile?.email || '', at: serverTimestamp() }, { merge: true }); } catch (e) { setAerr(e.code === 'permission-denied' ? 'เฉพาะ Super Admin เปิด/ปิดโหมดอัตโนมัติได้' : e.message); } };
+  return (
+    <div className="space-y-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
+      <div className="font-semibold text-emerald-900">🚀 นำเข้า JHCIS ครบในปุ่มเดียว</div>
+      <SyncNowButton kinds={['staffsync', 'ncdimport']} label={`ทำทั้งหมด: ดึงรายชื่อ + ลงฐาน JHCIS (${pend.length} ราย)`} doneText="ลงฐาน JHCIS ล่าสุด" before={before} />
+      {!compact && <p className="text-xs text-emerald-900">ปุ่มนี้ใส่ผู้คัดกรอง → ส่งเข้าคิว → สั่งเครื่อง JHCIS เขียนลงฐาน (NCD + สาวไทยแก้มแดง) ให้ในครั้งเดียว ต้องเปิด run-watch.bat ค้างไว้ที่เครื่อง JHCIS (รายการของ อสม. ต้องผ่าน “ตรวจแล้ว” ก่อน)</p>}
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-white p-2.5 ring-1 ring-emerald-100">
+        <input type="checkbox" className="h-5 w-5" checked={!!auto?.enabled} onChange={toggle} disabled={!auto} />
+        <span className="text-sm"><b>นำเข้าอัตโนมัติ</b> — ตั้งครั้งเดียว ระบบส่งเข้าคิวและลงฐาน JHCIS ให้เองทุก 2 นาที (เฉพาะรายการที่ตรวจแล้ว มีเลขบัตร 13 หลัก ใช้ผู้คัดกรองเริ่มต้น)</span>
+      </label>
+      {auto?.enabled && <p className="text-xs text-emerald-800">โหมดอัตโนมัติเปิดอยู่{auto.lastRunAt?.toDate ? ` · ตรวจล่าสุด ${auto.lastRunAt.toDate().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : ''} · ถ้าไม่มีผู้คัดกรองเริ่มต้น จะลงด้วยผู้ใช้ระบบ</p>}
+      {aerr && <p className="text-xs text-red-600" role="alert">{aerr}</p>}
+    </div>
+  );
+}
+
 const sameDay = (ts) => { try { const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null; return !!d && d.toDateString() === new Date().toDateString(); } catch { return false; } };
 const fmtC = (c) => String(c || '').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5');
 export function JhcisModal({ rows, onClose, onAuthen }) {
@@ -201,11 +237,7 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
         <p className="text-xs text-slate-500">สำเร็จทั้งหมดสะสม {doneAll} ราย · คงค้างแยกเป็น พร้อมนำเข้า {toQueue.length} · รอตรวจสอบ อสม. {waiting.length} · อยู่ในคิว {queued} · ผิดพลาด {errs.length}</p>
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} def={staff.def} /></div><ScreenerDefaultButton /></div>
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
-        <div className="space-y-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
-          <SyncNowButton kinds={['ncdimport']} label={`ลงฐาน JHCIS ทันที (${pending.length} ราย)`} doneText="ลงฐาน JHCIS ล่าสุด" disabled={!pending.length || waiting.length === pending.length} before={queueThen} />
-          <p className="text-xs text-emerald-900">กดแล้วระบบส่งเข้าคิว และสั่งเครื่อง JHCIS เขียนลงฐานจริงทันที (ตรวจซ้ำรายเดิมให้ ไม่แก้/ลบข้อมูลเดิม มีไฟล์ย้อนกลับ) — ต้องเปิด run-watch.bat ค้างไว้ที่เครื่อง JHCIS สถานะ “เครื่อง JHCIS พร้อมรับคำสั่ง” ต้องเป็นสีเขียว</p>
-          <SyncNowButton kinds={['staffsync']} label="ดึงรายชื่อเจ้าหน้าที่จาก JHCIS" doneText="ดึงรายชื่อล่าสุด" />
-        </div>
+        <ImportAll rows={rows} />
         <button type="button" className="btn btn-outline w-full" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง...' : `ส่งเข้าคิวอย่างเดียว (${toQueue.length + errs.length} รายการ) — ยังไม่ลงฐาน`}</button>
         {pending.length > 0 && (
           <div className="space-y-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
