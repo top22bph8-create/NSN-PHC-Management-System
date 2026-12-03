@@ -100,6 +100,7 @@ export default function SyncNowButton({ kinds, className = '', label = '', befor
     return { active: active.length > 0, stale, failed, last, running: active.some((r) => r.status === 'running') };
   }, [reqs, now, key]); // eslint-disable-line
   const online = useLinkState(watch, now).online;
+  const oldWatcher = online && kinds.some((k) => k === 'ncdimport' || k === 'staffsync') && (Number(watch?.ver) || 0) < 2; // ตัวรอรับคำสั่งบนเครื่อง JHCIS ยังเป็นรุ่นเก่า (ไม่รู้จักคำสั่งนำเข้า)
   const go = async () => {
     setBusy(true); setErr('');
     try { if (before) await before(); await Promise.all(kinds.map((k) => setDoc(doc(db, 'syncRequests', k), { status: 'pending', requestedAt: serverTimestamp(), requestedBy: profile?.email || '', message: '', kind: k }))); }
@@ -113,6 +114,7 @@ export default function SyncNowButton({ kinds, className = '', label = '', befor
       <JhcisLinkStatus watch={watch} now={now} />
       <span className="text-xs text-slate-500">
         {err ? <b className="text-red-600">{err}</b>
+          : oldWatcher ? <b className="text-red-600">⛔ ตัวรอรับคำสั่งบนเครื่อง JHCIS ยังเป็นรุ่นเก่า — ปิดหน้าต่าง run-watch.bat แล้วเปิดใหม่ (ดับเบิลคลิก run-watch.bat) จึงจะรับคำสั่งนี้ได้ · ระหว่างนี้ใช้ ncd-import.bat แทนได้</b>
           : st.stale && !online ? <b className="text-amber-700">⚠️ คำสั่งค้างอยู่ — จะประมวลผลให้เองทันทีที่เชื่อมต่อ JHCIS ได้</b>
           : st.stale ? <b className="text-amber-700">⚠️ เครื่อง JHCIS ยังไม่ตอบสนองคำสั่งล่าสุด — กดใหม่อีกครั้ง</b>
           : st.failed && !st.active ? <b className="text-red-600">❌ ประมวลผลไม่สำเร็จ: {st.failed.message || 'ดูไฟล์ sync.log บนเครื่อง JHCIS'}</b>

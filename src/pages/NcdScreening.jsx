@@ -15,6 +15,7 @@ import ScreenWizard from './ncd/ScreenWizard';
 import AuthenQueue from './ncd/AuthenQueue';
 import PrintForms, { printOne } from './ncd/PrintForms';
 import { ExportModal, JhcisModal, OVL, fyStartOf } from './ncd/NcdTools';
+import AsmDaily from './ncd/AsmDaily';
 import { ageFromBirth, deriveRow, feeStatus } from '../lib/ncdScreen';
 import { isDigitQuery, searchPeople } from '../lib/personSearch';
 import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/ui';
@@ -151,7 +152,7 @@ function VillageRoster({ no, name, st, rows, onClose, onRefresh }) {
 const OV = { normal: 'bg-emerald-100 text-emerald-800', risk: 'bg-yellow-100 text-yellow-800', suspect: 'bg-red-100 text-red-800' };
 
 export default function NcdScreening() {
-  const villages = useVillages(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin'; const [linkOpen, setLinkOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false); const [pickOpen, setPickOpen] = useState(false);
+  const villages = useVillages(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin'; const [linkOpen, setLinkOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false); const [pickOpen, setPickOpen] = useState(false); const [asmOpen, setAsmOpen] = useState(false);
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState(''); const [fOv, setFOv] = useState(''); const [fVil, setFVil] = useState(''); const [fAge, setFAge] = useState('');
   const [form, setForm] = useState(null); const [del, setDel] = useState(null);
@@ -184,6 +185,7 @@ export default function NcdScreening() {
       <div className="-mt-2 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setPickOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><Plus className="h-5 w-5" /> คัดกรองรายใหม่</button>
         <button type="button" onClick={() => setExportOpen(true)} disabled={!rows.length} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50"><FileSpreadsheet className="h-5 w-5" /> รายงาน</button>
+        <button type="button" onClick={() => setAsmOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm focus-visible:ring-4 focus-visible:ring-teal-300 active:scale-[.98]"><Users className="h-5 w-5" /> รายชื่อ อสม. ประจำวัน{(rows || []).filter((r) => r.source === 'asm' && r.jhcis !== 'done').length ? ` (${(rows || []).filter((r) => r.source === 'asm' && r.jhcis !== 'done').length})` : ''}</button>
         <button type="button" onClick={() => setJhcisOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><DatabaseZap className="h-5 w-5" /> นำเข้า JHCIS</button>
         <button type="button" onClick={() => setAuthenOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><KeyRound className="h-5 w-5" /> คิวเปิดสิทธิ์ Authen{authenWait ? ` (${authenWait})` : ''}</button>
         <button type="button" onClick={() => setPrintOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-md ring-1 ring-slate-200 hover:bg-slate-50"><Printer className="h-4 w-4" /> พิมพ์แบบคัดกรอง อสม.</button>
@@ -244,6 +246,7 @@ export default function NcdScreening() {
       {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} onAuthen={() => { setJhcisOpen(false); setAuthenOpen(true); }} />}
       {rosterNo && <VillageRoster no={rosterNo} name={(villages || []).find((v) => v.no === rosterNo)?.name} st={st} rows={rows} onClose={() => setRosterNo('')} onRefresh={() => setStTick((n) => n + 1)} />}
       {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} />}
+      {asmOpen && <AsmDaily rows={rows || []} onClose={() => setAsmOpen(false)} />}
       {pickOpen && <PickTodo villages={villages} defaultVillage={fVil} onClose={() => setPickOpen(false)} onManual={() => { setPickOpen(false); setForm({}); }} onPick={(init) => { setPickOpen(false); setForm(init); }} />}
       {printOpen && <PrintForms records={list.filter((r) => r.program !== 'iron')} onClose={() => setPrintOpen(false)} />}
       {linkOpen && <AsmLinkModal villages={villages} onClose={() => setLinkOpen(false)} />}
