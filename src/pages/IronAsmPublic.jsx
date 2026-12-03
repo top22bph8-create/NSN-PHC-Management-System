@@ -1,7 +1,7 @@
 // หน้า อสม. (ไม่ต้องล็อกอิน) — โครงการแก้ไขใสไม่ซีด: เปิดจาก QR รายหมู่บ้าน #/iron-asm?k=รหัส&v=หมู่ ส่งผ่าน Cloud Function เท่านั้น
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Loader2, Search } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { ORG_SHORT, ORG_UNDER } from '../config/brand';
 import { ncdAsmInfo, ironAsmRoster, ironAsmSubmit } from '../lib/ncdPublic';
@@ -56,7 +56,7 @@ export default function IronAsmPublic() {
           {roster && asm.trim().length < 2 && <p className="text-center text-xs text-slate-500">กรอกชื่อ อสม. ก่อน เพื่อแสดงรายชื่อ</p>}
           {roster && asm.trim().length >= 2 && !pick && (
             <div className="space-y-3">
-              <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" /><input aria-label="ค้นหาชื่อ" className="input !h-12 !pl-10" placeholder="พิมพ์ชื่อหรือนามสกุล" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
+              <div className="relative"><input aria-label="ค้นหาชื่อ" className="input !h-12" placeholder="พิมพ์ชื่อหรือนามสกุล" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
               <div className="text-xs text-slate-500">ยังไม่ได้รับยา {list.length} คน{list.length > shown.length ? ` (แสดง ${shown.length} คนแรก — พิมพ์ชื่อเพื่อกรอง)` : ''}</div>
               <ul className="space-y-2">
                 {shown.map((p) => (<li key={p.id}><button type="button" onClick={() => { setPick(p); setFerr(''); }} className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-slate-200 active:bg-rose-50"><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-slate-500">อายุ {p.age} ปี · บ้านเลขที่ {p.hno || '-'} · {p.mask || 'ไม่มีเลขบัตร'}</span></span></button></li>))}

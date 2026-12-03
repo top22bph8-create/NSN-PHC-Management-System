@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import QRCode from 'qrcode';
-import { BadgeCheck, Copy, Printer, DatabaseZap, KeyRound, Download, FileSpreadsheet, HeartPulse, LayoutList, MapPinned, Pencil, Plus, QrCode, RefreshCw, Search, Trash2, Users } from 'lucide-react';
+import { BadgeCheck, Copy, Printer, DatabaseZap, KeyRound, Download, FileSpreadsheet, HeartPulse, LayoutList, MapPinned, Pencil, Plus, QrCode, RefreshCw, Trash2, Users } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { normalizeRole } from '../lib/roles';
@@ -98,7 +98,7 @@ function PickTodo({ villages, defaultVillage, onPick, onManual, onClose }) {
         {err && <p className="rounded-xl bg-red-50 p-3 text-red-700" role="alert">{err}</p>}
         {v && data && (<>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="กลุ่มเพศและอายุ">{PGROUPS.map(([k, t]) => <button key={k} type="button" aria-pressed={g === k} onClick={() => setG(k)} className={`rounded-full px-3 py-1 text-xs font-bold ${g === k ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{t} ({counts[k]})</button>)}</div>
-          <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input autoFocus aria-label="ค้นหาชื่อหรือเลขบัตร" className="input pl-9" inputMode="search" placeholder="ชื่อ/นามสกุล 2 ตัวอักษรแรก · เลขบัตร · บ้านเลขที่" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
+          <div className="relative"><input autoFocus aria-label="ค้นหาชื่อหรือเลขบัตร" className="input" inputMode="search" placeholder="ชื่อ/นามสกุล 2 ตัวอักษรแรก · เลขบัตร · บ้านเลขที่" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
           <div className="text-xs text-slate-500">ยังไม่ทำ {todo.length} คน · พบ {shown.length} คน{shown.some((p) => p._score != null && p._score < 3) ? ' · ป้าย “ใกล้เคียง” = ชื่อที่คล้ายกับที่พิมพ์' : ''}</div>
           <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto">
             {shown.map((p) => (
@@ -130,7 +130,7 @@ function VillageRoster({ no, name, st, rows, onClose, onRefresh }) {
     <Modal title={`กลุ่มเป้าหมาย ม.${no} ${name || ''}`} onClose={onClose} footer={<><button className="btn btn-outline" onClick={onRefresh}><RefreshCw className="h-4 w-4" /> รีเฟรช</button><button className="btn btn-outline" onClick={onClose}>ปิด</button></>}>
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap gap-2">{[['todo', 'ยังไม่ทำ'], ['done', 'ทำแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-full px-3 py-1 text-xs font-bold ${tab === k ? (k === 'todo' ? 'bg-rose-600 text-white' : k === 'done' ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-white') : 'bg-slate-100 text-slate-600'}`}>{t} ({cnt[k]})</button>)}</div>
-        <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="ค้นหาชื่อหรือบ้านเลขที่" className="input pl-9" placeholder="ชื่อ/นามสกุล 2 ตัวอักษรแรก · บ้านเลขที่ · เลขท้ายบัตร" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="relative"><input aria-label="ค้นหาชื่อหรือบ้านเลขที่" className="input" placeholder="ชื่อ/นามสกุล 2 ตัวอักษรแรก · บ้านเลขที่ · เลขท้ายบัตร" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {!st ? <Spinner /> : !people.length && !st.villages?.[no] ? <p className="rounded-xl bg-slate-100 p-4 text-center text-slate-500">ยังไม่มีรายชื่อเป้าหมายของหมู่นี้ (ต้องรันตัวซิงก์ที่เครื่อง JHCIS: sync.mjs --ncd-targets)</p> : (
           <ul className="max-h-[55vh] space-y-1 overflow-y-auto">
             {shown.map((p) => { const r = p.appId ? byId[p.appId] : null; return (
@@ -217,7 +217,7 @@ export default function NcdScreening() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="ค้นหาชื่อหรือเลขบัตร" className="input pl-9" placeholder="ค้นหาชื่อ/เลขบัตร" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="relative min-w-48 flex-1"><input aria-label="ค้นหาชื่อหรือเลขบัตร" className="input" placeholder="ค้นหาชื่อ/เลขบัตร" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select aria-label="กรองผลสรุป" className="input w-auto" value={fOv} onChange={(e) => setFOv(e.target.value)}><option value="">ทุกผล</option>{Object.entries(OVL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select aria-label="กรองหมู่บ้าน" className="input w-auto" value={fVil} onChange={(e) => setFVil(e.target.value)}><option value="">ทุกหมู่บ้าน</option>{(villages || []).map((v) => <option key={v.no} value={v.no}>ม.{v.no}</option>)}</select>
         <select aria-label="กรองกลุ่มอายุ" className="input w-auto" value={fAge} onChange={(e) => setFAge(e.target.value)}><option value="">ทุกกลุ่มอายุ</option><option value="15-34">15–34 ปี</option><option value="35-59">35–59 ปี</option><option value="60+">60 ปีขึ้นไป</option></select>

@@ -1,7 +1,7 @@
 // หน้าคัดกรอง NCD สำหรับ อสม. (ไม่ต้องล็อกอิน) — เปิดจาก QR/ลิงก์ #/ncd-asm?k=รหัส ส่งผ่าน Cloud Function เท่านั้น
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, ClipboardPlus, Loader2, Search } from 'lucide-react';
+import { CheckCircle2, ClipboardPlus, Loader2 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { ORG_SHORT, ORG_UNDER } from '../config/brand';
 import { ncdAsmFind, ncdAsmInfo, ncdAsmRoster, ncdAsmSubmit } from '../lib/ncdPublic';
@@ -38,7 +38,7 @@ function Roster({ people, doneIds, onPick, k, v }) {
             className={`min-h-14 rounded-xl border-2 px-2 text-sm font-semibold transition ${g === k ? 'border-rose-600 bg-rose-50 text-rose-800' : 'border-slate-200 bg-white text-slate-700'}`}>{t}<div className="text-xs font-normal opacity-70">ยังไม่คัดกรอง {counts[k]} คน</div></button>
         ))}
       </div>
-      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" /><input aria-label="ค้นหาด้วยเลขบัตรหรือชื่อ" className="input !h-12 !pl-10" inputMode="search" placeholder="เลขบัตร หรือ ชื่อ/นามสกุล 2 ตัวอักษรแรก" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
+      <div className="relative"><input aria-label="ค้นหาด้วยเลขบัตรหรือชื่อ" className="input !h-12" inputMode="search" placeholder="เลขบัตร หรือ ชื่อ/นามสกุล 2 ตัวอักษรแรก" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
       <div className="text-xs text-slate-500">{fbusy ? 'กำลังค้นหาด้วยเลขบัตร…' : `พบ ${total} คน${total > shown.length ? ` (แสดง ${shown.length} คนแรก — พิมพ์เพิ่มเพื่อกรอง)` : ''}`}{q && !byNum && shown.some((p) => p._score < 3) ? ' · รายการที่มีป้าย “ใกล้เคียง” คือชื่อที่คล้ายกับที่พิมพ์' : ''}{!q ? ' · พิมพ์ชื่อหรือนามสกุล 2 ตัวอักษรแรก หรือเลขบัตร 4 หลักขึ้นไป' : ''}</div>
       <ul className="space-y-2">
         {shown.map((p) => (

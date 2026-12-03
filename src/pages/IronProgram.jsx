@@ -2,7 +2,7 @@
 // บันทึกในคอลเลกชัน ncdScreenings (program='iron') → เจ้าหน้าที่ "ส่งเข้าคิว" → เครื่อง JHCIS รัน iron-writeback เขียนเป็นวิสิตใหม่ (ปิดสิทธิเองใน JHCIS)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
-import { BadgeCheck, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, Plus, Printer, QrCode, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { BadgeCheck, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, Plus, Printer, QrCode, RefreshCw, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -174,7 +174,7 @@ function RecordTab({ st, load, villages, v, setV, onPick, onManual }) {
           <div className="flex gap-2" role="tablist">
             {[['todo', `💗 ยังไม่ทำ (${todo.length})`], ['done', `✅ ทำแล้ว (${done.length})`]].map(([k, t]) => <button key={k} role="tab" aria-selected={sub === k} onClick={() => setSub(k)} className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold ${sub === k ? (k === 'todo' ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white') : 'bg-slate-100 text-slate-600'}`}>{t}</button>)}
           </div>
-          <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className="input w-full !pl-9" placeholder="🔍 ค้นหาชื่อ-สกุล หรือบ้านเลขที่" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" aria-label="ค้นหารายชื่อ" /></div>
+          <div className="relative"><input className="input w-full" placeholder="ค้นหาชื่อ-สกุล หรือบ้านเลขที่" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" aria-label="ค้นหารายชื่อ" /></div>
           {!st?.people ? <Spinner /> : !shown.length ? <div className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">{all.length ? 'ไม่พบรายชื่อตามเงื่อนไข' : 'ยังไม่มีรายชื่อของหมู่นี้'}</div> : (
             <ul className="divide-y">{shown.slice(0, 200).map((p) => { const [t, c] = STAT[p.status]; return (
               <li key={p.id}>
@@ -220,7 +220,7 @@ export default function IronProgram() {
           <button className={BTN_P} onClick={() => setForm({})}><Plus className="h-4 w-4" /> บันทึกรายใหม่</button>
           <button className={BTN_O} onClick={queueAll} disabled={qbusy || !toQueue.length}><DatabaseZap className="h-4 w-4" /> ส่งเข้าคิว JHCIS ({toQueue.length})</button>
           {waiting > 0 && <Badge className="bg-amber-100 text-amber-800">อสม. ส่งมารอตรวจสอบ {waiting}</Badge>}
-          <div className="relative ml-auto w-full sm:w-64"><Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-400" /><input className="input w-full pl-8" placeholder="ค้นหาชื่อ/เลขบัตร" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
+          <div className="relative ml-auto w-full sm:w-64"><input className="input w-full" placeholder="ค้นหาชื่อ/เลขบัตร" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
         </div>
         {msg && <div role="status" className="rounded-lg bg-sky-50 p-2 text-sm text-sky-800">{msg}</div>}
         {rows === null ? <Spinner /> : !list.length ? <EmptyState title="ยังไม่มีรายการ" hint="ไปแท็บ “บันทึก” เลือกรายชื่อ หรือรอ อสม. ส่งผ่าน QR" /> : (
