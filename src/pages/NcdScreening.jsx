@@ -15,7 +15,7 @@ import ScreenWizard from './ncd/ScreenWizard';
 import AuthenQueue from './ncd/AuthenQueue';
 import PrintForms, { printOne } from './ncd/PrintForms';
 import { ExportModal, JhcisModal, OVL, fyStartOf } from './ncd/NcdTools';
-import { deriveRow, feeStatus } from '../lib/ncdScreen';
+import { ageFromBirth, deriveRow, feeStatus } from '../lib/ncdScreen';
 import { isDigitQuery, searchPeople } from '../lib/personSearch';
 import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/ui';
 import { useVillages } from '../modules/outbreak/outbreakRefs';
@@ -70,6 +70,52 @@ function AsmLinkModal({ onClose, villages }) {
   );
 }
 
+// คัดกรองรายใหม่ — เลือกจากรายชื่อคนที่ "ยังไม่ทำ" ปีงบนี้ (แยกหมู่บ้าน) ค้นด้วยเลขบัตร หรือชื่อ/นามสกุล 2 ตัวอักษรแรก แล้วกดเริ่มคัดกรองได้ทันที (เติมชื่อ เพศ วันเกิด บ้านเลขที่ เลขบัตรให้)
+const PGROUPS = [['', 'ทั้งหมด'], ['M-15', 'ชาย 15–34'], ['F-15', 'หญิง 15–34'], ['M-35', 'ชาย 35–59'], ['F-35', 'หญิง 35–59']];
+const inPGroup = (g, a, sx) => !g || (g[0] === sx && (g.endsWith('15') ? a <= 34 : a >= 35));
+function PickTodo({ villages, defaultVillage, onPick, onManual, onClose }) {
+  const [v, setV] = useState(defaultVillage || ''); const [data, setData] = useState(null); const [err, setErr] = useState('');
+  const [q, setQ] = useState(''); const [g, setG] = useState('');
+  useEffect(() => { if (!v) { setData(null); return undefined; } let live = true; setData(null); setErr(''); ncdTargetStatus({ v }).then((r) => live && setData(r)).catch((e) => live && setErr(e.message || 'โหลดรายชื่อไม่สำเร็จ')); return () => { live = false; }; }, [v]);
+  const todo = useMemo(() => (data?.people || []).filter((p) => !p.status).map((p) => ({ ...p, age: ageFromBirth(p.birth) })).filter((p) => p.age != null && p.age >= 15 && p.age <= 59), [data]);
+  const counts = useMemo(() => Object.fromEntries(PGROUPS.map(([k]) => [k, todo.filter((p) => inPGroup(k, p.age, p.sex)).length])), [todo]);
+  const shown = useMemo(() => {
+    const base = todo.filter((p) => inPGroup(g, p.age, p.sex)); const t = q.trim(); if (!t) return base.slice(0, 100);
+    const dg = t.replace(/\D/g, '');
+    if (/^\d/.test(t)) return base.filter((p) => (dg.length >= 4 && String(p.cid || '').includes(dg)) || String(p.hno || '').includes(t)).slice(0, 100);
+    return searchPeople(base, t, (p) => p.name, 100);
+  }, [todo, g, q]);
+  const pick = (p) => onPick({ name: p.name, sex: p.sex, birthDate: p.birth, houseNo: p.hno || '', villageNo: v, cid: p.cid || '' });
+  return (
+    <Modal title="คัดกรองรายใหม่ — เลือกจากรายชื่อที่ยังไม่ทำ" onClose={onClose} footer={<><button className="btn btn-outline" onClick={onManual}><Plus className="h-4 w-4" /> คนนอกรายชื่อ (กรอกเอง)</button><button className="btn btn-outline" onClick={onClose}>ปิด</button></>}>
+      <div className="space-y-3 text-sm">
+        <div><label htmlFor="pt-vil" className="mb-1 block font-medium">หมู่บ้าน</label>
+          <select id="pt-vil" className="input" value={v} onChange={(e) => { setV(e.target.value); setQ(''); setG(''); }}>
+            <option value="">— เลือกหมู่บ้าน —</option>{(villages || []).map((x) => <option key={x.no} value={x.no}>ม.{x.no} {x.name}</option>)}
+          </select></div>
+        {!v && <p className="rounded-xl bg-slate-100 p-4 text-center text-slate-500">เลือกหมู่บ้านเพื่อดูรายชื่อคนที่ยังไม่ได้คัดกรองปีงบนี้</p>}
+        {v && !data && !err && <Spinner />}
+        {err && <p className="rounded-xl bg-red-50 p-3 text-red-700" role="alert">{err}</p>}
+        {v && data && (<>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="กลุ่มเพศและอายุ">{PGROUPS.map(([k, t]) => <button key={k} type="button" aria-pressed={g === k} onClick={() => setG(k)} className={`rounded-full px-3 py-1 text-xs font-bold ${g === k ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{t} ({counts[k]})</button>)}</div>
+          <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input autoFocus aria-label="ค้นหาชื่อหรือเลขบัตร" className="input pl-9" inputMode="search" placeholder="ชื่อ/นามสกุล 2 ตัวอักษรแรก · เลขบัตร · บ้านเลขที่" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
+          <div className="text-xs text-slate-500">ยังไม่ทำ {todo.length} คน · พบ {shown.length} คน{shown.some((p) => p._score != null && p._score < 3) ? ' · ป้าย “ใกล้เคียง” = ชื่อที่คล้ายกับที่พิมพ์' : ''}</div>
+          <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto">
+            {shown.map((p) => (
+              <li key={p.id}><button type="button" onClick={() => pick(p)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left hover:bg-rose-50 active:bg-rose-100">
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${p.sex === 'M' ? 'bg-sky-100 text-sky-700' : 'bg-pink-100 text-pink-700'}`}>{p.sex === 'M' ? 'ชาย' : 'หญิง'}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}{q.trim() && p._score != null && p._score < 3 && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs font-bold text-amber-700">ใกล้เคียง</span>}</span><span className="block text-xs text-slate-500">อายุ {p.age} ปี · บ้านเลขที่ {p.hno || '-'} · {p.mask || 'ไม่มีเลขบัตร'}</span></span>
+                <span className="shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white">คัดกรอง</span>
+              </button></li>
+            ))}
+            {!shown.length && <li className="rounded-xl bg-slate-100 p-4 text-center text-slate-500">{todo.length ? 'ไม่พบรายชื่อตามที่ค้นหา — ลองพิมพ์ 2 ตัวอักษรแรกของชื่อหรือนามสกุลใหม่' : 'ไม่มีรายชื่อที่ยังไม่ทำในหมู่บ้านนี้ (หรือยังไม่ได้ซิงก์รายชื่อเป้าหมาย)'}</li>}
+          </ul>
+        </>)}
+      </div>
+    </Modal>
+  );
+}
+
 // รายชื่อกลุ่มเป้าหมาย 15–59 ปี ของหมู่บ้าน แยก ทำแล้ว / ยังไม่ทำ (ทำแล้ว = JHCIS ปีงบนี้ หรือบันทึกในแอปปีงบนี้)
 function VillageRoster({ no, name, st, rows, onClose, onRefresh }) {
   const [tab, setTab] = useState('todo'); const [q, setQ] = useState('');
@@ -105,7 +151,7 @@ function VillageRoster({ no, name, st, rows, onClose, onRefresh }) {
 const OV = { normal: 'bg-emerald-100 text-emerald-800', risk: 'bg-yellow-100 text-yellow-800', suspect: 'bg-red-100 text-red-800' };
 
 export default function NcdScreening() {
-  const villages = useVillages(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin'; const [linkOpen, setLinkOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false);
+  const villages = useVillages(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin'; const [linkOpen, setLinkOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false); const [pickOpen, setPickOpen] = useState(false);
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState(''); const [fOv, setFOv] = useState(''); const [fVil, setFVil] = useState(''); const [fAge, setFAge] = useState('');
   const [form, setForm] = useState(null); const [del, setDel] = useState(null);
@@ -136,7 +182,7 @@ export default function NcdScreening() {
     <div className="space-y-4">
       <PageHeader icon={HeartPulse} emoji="🩺" title="ระบบคัดกรองกลุ่มเสี่ยง NCD" subtitle="คัดกรองเบาหวาน/ความดันโลหิตสูง แยกเกณฑ์ตามช่วงอายุ 15–34 และ 35–59 ปี · แปลผลอัตโนมัติ" />
       <div className="-mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setForm({})} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><Plus className="h-5 w-5" /> คัดกรองรายใหม่</button>
+        <button type="button" onClick={() => setPickOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><Plus className="h-5 w-5" /> คัดกรองรายใหม่</button>
         <button type="button" onClick={() => setExportOpen(true)} disabled={!rows.length} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50"><FileSpreadsheet className="h-5 w-5" /> รายงาน</button>
         <button type="button" onClick={() => setJhcisOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><DatabaseZap className="h-5 w-5" /> นำเข้า JHCIS</button>
         <button type="button" onClick={() => setAuthenOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><KeyRound className="h-5 w-5" /> คิวเปิดสิทธิ์ Authen{authenWait ? ` (${authenWait})` : ''}</button>
@@ -193,11 +239,12 @@ export default function NcdScreening() {
           ))}
         </div>
       )}
-      {form && <ScreenWizard init={form.id ? form : null} villages={villages} existing={rows} onClose={() => setForm(null)} onSaved={() => setForm(null)} />}
+      {form && <ScreenWizard init={form} villages={villages} existing={rows} onClose={() => setForm(null)} onSaved={() => setForm(null)} />}
       {exportOpen && <ExportModal rows={rows} filtered={list} villages={villages} target={target} onClose={() => setExportOpen(false)} />}
       {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} />}
       {rosterNo && <VillageRoster no={rosterNo} name={(villages || []).find((v) => v.no === rosterNo)?.name} st={st} rows={rows} onClose={() => setRosterNo('')} onRefresh={() => setStTick((n) => n + 1)} />}
       {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} />}
+      {pickOpen && <PickTodo villages={villages} defaultVillage={fVil} onClose={() => setPickOpen(false)} onManual={() => { setPickOpen(false); setForm({}); }} onPick={(init) => { setPickOpen(false); setForm(init); }} />}
       {printOpen && <PrintForms records={list.filter((r) => r.program !== 'iron')} onClose={() => setPrintOpen(false)} />}
       {linkOpen && <AsmLinkModal villages={villages} onClose={() => setLinkOpen(false)} />}
       {del && <ConfirmDialog message={`ลบผลคัดกรองของ ${del.name}?`} onConfirm={remove} onCancel={() => setDel(null)} />}
