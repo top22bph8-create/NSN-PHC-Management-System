@@ -26,6 +26,11 @@ function useLinkState(watch, now) {
 }
 const fmtAgo = (t, now) => { if (!t) return 'ยังไม่เคยเชื่อมต่อ'; const m = Math.max(0, Math.round((now - t) / 60000)); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? `${m} นาทีที่แล้ว` : m < 1440 ? `${Math.floor(m / 60)} ชม.ที่แล้ว` : `${Math.floor(m / 1440)} วันที่แล้ว`; };
 
+// ปุ่มเปิดตัวรอรับคำสั่ง (run-watch.bat) บนเครื่อง JHCIS ผ่านลิงก์ nsnwatch:// — ใช้ได้เมื่อเปิดเว็บบนเครื่อง JHCIS ที่รัน install-watch-link.bat แล้ว
+export function StartWatchLink({ className = '' }) {
+  return <a href="nsnwatch://start" className={`btn btn-outline ${className}`} title="สั่งเปิด run-watch.bat บนเครื่องนี้ (ต้องติดตั้ง install-watch-link.bat บนเครื่อง JHCIS ก่อน 1 ครั้ง และเปิดเว็บจากเครื่อง JHCIS)"><PlugZap className="h-4 w-4" /> เปิดตัวรอรับคำสั่ง (run-watch)</a>;
+}
+
 export function JhcisLinkStatus({ watch, now }) {
   const [open, setOpen] = useState(false);
   const { online, seen, cause } = useLinkState(watch, now);
@@ -55,6 +60,10 @@ export function JhcisLinkStatus({ watch, now }) {
             ) : (
               <div className="space-y-3 text-sm text-slate-700">
                 <div className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-red-800"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /><div><b>{causeText}</b><div className="text-xs">สัญญาณล่าสุด: {fmtAgo(seen, now)} (หน้านี้ตรวจอัตโนมัติทุก 15 วินาที)</div></div></div>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                  <StartWatchLink />
+                  <span className="text-xs text-slate-600">กดแล้วเบราว์เซอร์จะถามให้เปิดโปรแกรม ให้กด “เปิด” — ใช้ได้เมื่อเปิดเว็บบนเครื่อง JHCIS (asus) ที่รัน <code>install-watch-link.bat</code> แล้ว 1 ครั้ง</span>
+                </div>
                 {cause === 'key' && (
                   <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
                     <b>แก้ด้วยการตั้งคีย์ใหม่บนเครื่อง JHCIS (ทำครั้งเดียว)</b>
@@ -112,6 +121,7 @@ export default function SyncNowButton({ kinds, className = '', label = '', befor
         {busy || st.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} {st.running ? 'กำลังประมวลผล…' : st.active ? 'รอเครื่อง JHCIS รับคำสั่ง…' : (label || 'ประมวลผลทันที')}
       </button>
       <JhcisLinkStatus watch={watch} now={now} />
+      {!online && <StartWatchLink />}
       <span className="text-xs text-slate-500">
         {err ? <b className="text-red-600">{err}</b>
           : oldWatcher ? <b className="text-red-600">⛔ ตัวรอรับคำสั่งบนเครื่อง JHCIS ยังเป็นรุ่นเก่า — ปิดหน้าต่าง run-watch.bat แล้วเปิดใหม่ (ดับเบิลคลิก run-watch.bat) จึงจะรับคำสั่งนี้ได้ · ระหว่างนี้ใช้ ncd-import.bat แทนได้</b>
