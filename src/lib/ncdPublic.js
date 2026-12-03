@@ -11,6 +11,7 @@ export const ncdAsmSubmit = call('ncdAsmSubmit');
 export const ncdAsmRoster = call('ncdAsmRoster');
 export const ncdAsmFind = call('ncdAsmFind');
 export const ncdTargetStatus = call('ncdTargetStatus');
+export const jhcisStaffList = call('jhcisStaffList');
 export const ironAsmRoster = call('ironAsmRoster');
 export const ironAsmSubmit = call('ironAsmSubmit');
 export const ironTargetStatus = call('ironTargetStatus');

@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { writeAudit } from '../../lib/audit';
 import { todayStr } from '../../lib/thai';
 import ThaiDateInput from '../../components/ThaiDateInput';
+import { ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener } from '../../lib/jhcisStaff';
 import { Badge } from '../../components/ui';
 import { COUNSEL, SYMPTOMS, adviceFor, ageFromBirth, ageGroupOf, calcBmi, classify2Q, classifyBp, classifyCvd, classifyGlucose, classifySt5, feeStatus, lifestyleRisks, mentalRisks, metabolicRisks, needCvd, needGlucose, needLipid, overall, ppCodes, riskFactors, validCid, waistOver } from '../../lib/ncdScreen';
 
@@ -46,6 +47,7 @@ function Field({ id, label, unit, v, set, ph, hint }) {
 export default function ScreenWizard({ init, villages, existing, onClose, onSaved, onSubmit, lockedMask = '', title = 'คัดกรองกลุ่มเสี่ยง NCD' }) {
   const { profile } = useAuth();
   const [f, setF] = useState({ ...EMPTY, ...init });
+  const staff = useJhcisStaff(); const [scr, setScr] = useState(init?.screener?.username || lastScreener());
   const [step, setStep] = useState(0); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const s = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
   const age = ageFromBirth(f.birthDate); const grp = age != null ? ageGroupOf(age) : null;
@@ -86,6 +88,7 @@ export default function ScreenWizard({ init, villages, existing, onClose, onSave
       // เจ้าหน้าที่บันทึกเอง: สร้างคำขอเปิดสิทธิ์ Authen (ถ้าติ๊ก) — ไม่ทับคำขอเดิมที่มีสถานะแล้ว
       const reqAuthen = f.authenReq && f.authenConsent && !init?.authen?.status;
       delete data.authenReq; delete data.authenConsent;
+      { const sp = (staff.list || []).find((x) => x.username === scr); if (sp) { data.screener = { username: sp.username, name: sp.name || '', provider: sp.provider || '' }; rememberScreener(sp.username); } }
       if (reqAuthen) data.authen = { status: 'requested', consent: true, phone: f.phone, requestedBy: profile?.name || profile?.email || '', requestedAt: serverTimestamp() };
       if (init?.id) { await updateDoc(doc(db, 'ncdScreenings', init.id), { ...data, updatedAt: serverTimestamp() }); await writeAudit({ action: 'update', module: 'ncd-screening', docId: init.id, label: data.name }); }
       else { const r = await addDoc(collection(db, 'ncdScreenings'), { ...data, jhcis: 'pending', screenedBy: profile?.name || profile?.email || '', createdAt: serverTimestamp() }); await writeAudit({ action: 'create', module: 'ncd-screening', docId: r.id, label: data.name }); }
@@ -191,6 +194,7 @@ export default function ScreenWizard({ init, villages, existing, onClose, onSave
                 </>)}
               </div>
             )}
+            {!onSubmit && <ScreenerSelect id="ncd-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} />}
             <div><label htmlFor="ncd-note" className="mb-1 block text-sm font-medium">หมายเหตุ</label><textarea id="ncd-note" rows={2} className="input" value={f.note} onChange={(e) => s('note')(e.target.value)} /></div>
           </>)}
           {err && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200" role="alert">{err}</div>}

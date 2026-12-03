@@ -1,6 +1,7 @@
 // เครื่องมือรายงาน NCD: ส่งออก Excel (ทั้งหมด / แยกรายหมู่บ้าน / ใบรหัสสำหรับคีย์ JHCIS) และหน้าต่าง "นำเข้า JHCIS"
 import { useMemo, useState } from 'react';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { deleteField, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener, staffLabel } from '../../lib/jhcisStaff';
 import { CheckCircle2, ClipboardList, DatabaseZap, Download, FileSpreadsheet, FileText, MapPinned, Send, User } from 'lucide-react';
 import { db } from '../../firebase';
 import { todayStr } from '../../lib/thai';
@@ -148,25 +149,40 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
 // "นำเข้า JHCIS": เฟสนี้ยังไม่เขียนลงฐาน JHCIS — จัดคิวรายการที่ตรวจแล้ว + ดาวน์โหลดใบรหัสไปคีย์เอง; ตัวเขียนกลับอัตโนมัติจะตามมาหลังทดสอบบนฐานสำเนา
 export function JhcisModal({ rows, onClose }) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const staff = useJhcisStaff(); const [scr, setScr] = useState(lastScreener());
   const ready = useMemo(() => rows.filter((r) => r.jhcis !== 'done' && (r.source !== 'asm' || r.review === 'approved')), [rows]);
   const waiting = rows.filter((r) => r.jhcis !== 'done' && r.source === 'asm' && r.review !== 'approved').length;
   const toQueue = ready.filter((r) => r.jhcis !== 'queued'); const queued = ready.length - toQueue.length;
-  const queue = async () => {
+  const errs = rows.filter((r) => r.jhcis === 'error');
+  const sp = (staff.list || []).find((x) => x.username === scr);
+  const noScr = toQueue.filter((r) => !r.screener?.username).length;
+  // นำเข้า JHCIS ในปุ่มเดียว: ใส่ผู้คัดกรอง (เฉพาะรายการที่ยังไม่ระบุ) + เข้าคิวส่ง — เครื่อง JHCIS จะเขียนลงฐานตามคิวและแจ้งผลกลับ
+  const importNow = async () => {
     setBusy(true); setMsg('');
-    try { for (let i = 0; i < toQueue.length; i += 400) { const b = writeBatch(db); toQueue.slice(i, i + 400).forEach((r) => b.update(doc(db, 'ncdScreenings', r.id), { jhcis: 'queued', queuedAt: serverTimestamp() })); await b.commit(); } setMsg(`จัดคิวแล้ว ${toQueue.length} รายการ`); }
-    catch (e) { setMsg(e.message || 'จัดคิวไม่สำเร็จ'); } finally { setBusy(false); }
+    try {
+      const todo = [...toQueue, ...errs];
+      for (let i = 0; i < todo.length; i += 400) {
+        const b = writeBatch(db);
+        todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
+        await b.commit();
+      }
+      if (sp) rememberScreener(sp.username);
+      setMsg(`ส่งเข้าคิวนำเข้า JHCIS แล้ว ${todo.length} รายการ — เครื่อง JHCIS จะเขียนลงฐานเมื่อรันตัวนำเข้า (ncd-import.bat หรือโหมดอัตโนมัติ)`);
+    } catch (e) { setMsg(e.message || 'ไม่สำเร็จ'); } finally { setBusy(false); }
   };
   return (
     <Modal title="นำเข้า JHCIS" onClose={onClose} footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
       <div className="space-y-3 text-sm">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {[['พร้อมส่ง', ready.length, 'bg-emerald-50 text-emerald-700'], ['อยู่ในคิว', queued, 'bg-sky-50 text-sky-700'], ['รอตรวจสอบก่อน', waiting, 'bg-amber-50 text-amber-700']].map(([l, v, t]) => <div key={l} className={`rounded-xl p-3 ${t}`}><div className="text-2xl font-extrabold tabular-nums">{v}</div><div className="text-xs">{l}</div></div>)}
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {[['พร้อมนำเข้า', toQueue.length, 'bg-emerald-50 text-emerald-700'], ['อยู่ในคิว', queued, 'bg-sky-50 text-sky-700'], ['รอตรวจสอบก่อน', waiting, 'bg-amber-50 text-amber-700'], ['ผิดพลาด', errs.length, 'bg-red-50 text-red-700']].map(([l, v, t]) => <div key={l} className={`rounded-xl p-3 ${t}`}><div className="text-2xl font-extrabold tabular-nums">{v}</div><div className="text-xs">{l}</div></div>)}
         </div>
-        <div className="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-200"><b>สถานะตอนนี้:</b> ระบบยังไม่เขียนข้อมูลลงฐาน JHCIS โดยตรง (ต้องทดสอบบนฐานสำเนาและสำรองข้อมูลก่อน) ใช้ได้ 2 ทาง คือ ① ดาวน์โหลดใบรหัสไปคีย์ใน JHCIS เอง ② จัดคิวรายการไว้ให้ตัวนำเข้าอัตโนมัติที่จะทำในเฟสถัดไป รายการที่ อสม. ส่งมาต้องกด “ตรวจแล้ว” ก่อนจึงจะนับว่าพร้อมส่ง</div>
-        <Opt icon={ClipboardList} tone="bg-gradient-to-br from-violet-500 to-purple-600" title="ดาวน์โหลดใบรหัสคีย์ JHCIS" desc={`รายการพร้อมส่ง ${ready.length} รายการ`} busy={false} onClick={() => exportWorkbook('jhcis', ready, [], null, '')} />
-        <button type="button" className="btn btn-primary !h-12 w-full" disabled={busy || !toQueue.length} onClick={queue}><Send className="h-4 w-4" /> {busy ? 'กำลังจัดคิว...' : `จัดคิวส่งเข้า JHCIS (${toQueue.length} รายการ)`}</button>
-        {msg && <div className="flex items-center gap-2 text-emerald-700" role="status"><CheckCircle2 className="h-4 w-4" />{msg}</div>}
-        <div className="flex items-center gap-2 text-xs text-slate-500"><DatabaseZap className="h-4 w-4" /> เมื่อเปิดใช้ตัวนำเข้าอัตโนมัติ รายการในคิวจะถูกเขียนเป็น visit ใหม่พร้อมสำรองข้อมูลก่อนทุกครั้ง</div>
+        <ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} />
+        {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
+        <button type="button" className="btn btn-primary !h-14 w-full text-base" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-5 w-5" /> {busy ? 'กำลังส่ง...' : `นำเข้า JHCIS (${toQueue.length + errs.length} รายการ)`}</button>
+        {msg && <div className="flex items-start gap-2 text-emerald-700" role="status"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{msg}</span></div>}
+        {errs.length > 0 && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-800 ring-1 ring-red-200">ผิดพลาดล่าสุด: {errs.slice(0, 3).map((r) => `${r.name}: ${r.jhcisError || '-'}`).join(' · ')} (กดนำเข้าอีกครั้งเพื่อลองใหม่)</div>}
+        <Opt icon={ClipboardList} tone="bg-gradient-to-br from-violet-500 to-purple-600" title="ดาวน์โหลดใบรหัสคีย์ JHCIS (สำรอง)" desc={`รายการพร้อมส่ง ${ready.length} รายการ`} busy={false} onClick={() => exportWorkbook('jhcis', ready, [], null, '')} />
+        <div className="flex items-start gap-2 text-xs text-slate-500"><DatabaseZap className="mt-0.5 h-4 w-4 shrink-0" /> ตัวนำเข้าบนเครื่อง JHCIS เขียนเป็น visit ใหม่ ตรวจซ้ำก่อนทุกราย ไม่แก้/ลบข้อมูลเดิม และมีไฟล์ย้อนกลับ ผู้ให้บริการ = ผู้คัดกรองที่เลือก</div>
       </div>
     </Modal>
   );
