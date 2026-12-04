@@ -13,6 +13,8 @@ import { fmtDate } from '../lib/thai';
 import { PageHeader } from '../components/Logo';
 import ScreenWizard from './ncd/ScreenWizard';
 import AuthenQueue from './ncd/AuthenQueue';
+import ScreenList from './ncd/ScreenList';
+import { StartWatchLink } from '../components/SyncNowButton';
 import PrintForms, { printOne } from './ncd/PrintForms';
 import { ExportModal, JhcisModal, OVL, fyStartOf } from './ncd/NcdTools';
 import AsmDaily from './ncd/AsmDaily';
@@ -187,6 +189,7 @@ export default function NcdScreening() {
         <button type="button" onClick={() => setExportOpen(true)} disabled={!rows.length} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50"><FileSpreadsheet className="h-5 w-5" /> รายงาน</button>
         <button type="button" onClick={() => setAsmOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm focus-visible:ring-4 focus-visible:ring-teal-300 active:scale-[.98]"><Users className="h-5 w-5" /> รายชื่อ อสม. ประจำวัน{(rows || []).filter((r) => r.source === 'asm' && r.jhcis !== 'done').length ? ` (${(rows || []).filter((r) => r.source === 'asm' && r.jhcis !== 'done').length})` : ''}</button>
         <button type="button" onClick={() => setJhcisOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><DatabaseZap className="h-5 w-5" /> นำเข้า JHCIS</button>
+        <StartWatchLink className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
         <button type="button" onClick={() => setAuthenOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><KeyRound className="h-5 w-5" /> คิวเปิดสิทธิ์ Authen{authenWait ? ` (${authenWait})` : ''}</button>
         <button type="button" onClick={() => setPrintOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-md ring-1 ring-slate-200 hover:bg-slate-50"><Printer className="h-4 w-4" /> พิมพ์แบบคัดกรอง อสม.</button>
         {isSuper && <button type="button" onClick={() => setLinkOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-rose-700 shadow-md ring-1 ring-rose-200 transition hover:-translate-y-0.5 hover:shadow-lg"><QrCode className="h-5 w-5" /> ลิงก์ / QR อสม.</button>}
@@ -224,23 +227,7 @@ export default function NcdScreening() {
         <select aria-label="กรองหมู่บ้าน" className="input w-auto" value={fVil} onChange={(e) => setFVil(e.target.value)}><option value="">ทุกหมู่บ้าน</option>{(villages || []).map((v) => <option key={v.no} value={v.no}>ม.{v.no}</option>)}</select>
         <select aria-label="กรองกลุ่มอายุ" className="input w-auto" value={fAge} onChange={(e) => setFAge(e.target.value)}><option value="">ทุกกลุ่มอายุ</option><option value="15-34">15–34 ปี</option><option value="35-59">35–59 ปี</option><option value="60+">60 ปีขึ้นไป</option></select>
       </div>
-      {!list.length ? <EmptyState title="ยังไม่มีรายการคัดกรอง" hint="กด “คัดกรองรายใหม่” เพื่อเริ่มบันทึก" /> : (
-        <div className="space-y-2">
-          {list.map((r) => (
-            <div key={r.id} className="card flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2"><b>{r.name}</b><Badge className={OV[r.overall]}>{OVL[r.overall]}</Badge>{r.authen?.status === 'requested' && <Badge className="bg-sky-100 text-sky-800">รอเปิดสิทธิ์ Authen</Badge>}{r.authen?.status === 'opened' && <Badge className="bg-emerald-100 text-emerald-800">เปิดสิทธิ์แล้ว</Badge>}{r.source === 'asm' && <Badge className={r.review === 'approved' ? 'bg-sky-100 text-sky-800' : 'bg-violet-100 text-violet-800'}>อสม. {r.asmName || ''}{r.review === 'approved' ? ' · ตรวจแล้ว' : ' · รอตรวจสอบ'}</Badge>}{r.jhcis === 'queued' ? <Badge className="bg-sky-100 text-sky-800">อยู่ในคิวส่ง JHCIS</Badge> : r.jhcis !== 'done' && <Badge className="bg-slate-100 text-slate-600">รอส่ง JHCIS</Badge>}{feeStatus(r).eligible && <Badge className="bg-emerald-100 text-emerald-800">พร้อมคิด 12001</Badge>}</div>
-                <div className="text-xs text-slate-600">{r.sex === 'M' ? 'ชาย' : 'หญิง'} {r.age} ปี · ม.{r.villageNo || '-'} · {fmtDate(r.screenDate)} · ความดัน {r.bpSys}/{r.bpDia}{r.glucose ? ` · น้ำตาล ${r.glucose} (${r.fasting ? 'อด' : 'ไม่อด'})` : ''}{r.bmi ? ` · BMI ${r.bmi}` : ''}</div>
-                {!!r.risks?.length && <div className="text-xs text-slate-500">ปัจจัยเสี่ยง: {r.risks.join(', ')}</div>}
-              </div>
-              {r.source === 'asm' && r.review !== 'approved' && <button className="btn-outline !py-2 text-xs" onClick={() => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' })}><BadgeCheck className="h-4 w-4" /> ตรวจแล้ว</button>}
-              {r.program !== 'iron' && <button className="btn-outline !p-2" aria-label="พิมพ์แบบคัดกรองของรายนี้" title="พิมพ์แบบคัดกรอง (ข้อมูลของรายนี้)" onClick={() => printOne(r)}><Printer className="h-4 w-4" /></button>}
-              <button className="btn-outline !p-2" aria-label="แก้ไข" onClick={() => setForm(r)}><Pencil className="h-4 w-4" /></button>
-              <button className="btn-outline !p-2 text-red-600" aria-label="ลบ" onClick={() => setDel(r)}><Trash2 className="h-4 w-4" /></button>
-            </div>
-          ))}
-        </div>
-      )}
+      {!list.length ? <EmptyState title="ยังไม่มีรายการคัดกรอง" hint="กด “คัดกรองรายใหม่” เพื่อเริ่มบันทึก" /> : <ScreenList list={list} allRows={rows} villages={villages} onEdit={setForm} onDelete={setDel} onApprove={(r) => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' })} />}
       {form && <ScreenWizard init={form} villages={villages} existing={rows} onClose={() => setForm(null)} onSaved={() => setForm(null)} />}
       {exportOpen && <ExportModal rows={rows} filtered={list} villages={villages} target={target} onClose={() => setExportOpen(false)} />}
       {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} onAuthen={() => { setJhcisOpen(false); setAuthenOpen(true); }} />}
