@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { writeAudit } from '../../lib/audit';
 import { fmtDate } from '../../lib/thai';
 import { Modal } from '../../components/ui';
+import SyncNowButton from '../../components/SyncNowButton';
 
 const fmtCid = (c) => String(c || '').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5');
 const ST = { requested: ['รอเปิดสิทธิ์', 'bg-amber-100 text-amber-800'], opened: ['เปิดสิทธิ์แล้ว', 'bg-emerald-100 text-emerald-800'], cancelled: ['ยกเลิก', 'bg-slate-200 text-slate-700'] };
@@ -33,6 +34,12 @@ export default function AuthenQueue({ rows, onClose }) {
     <Modal title="คิวขอเปิดสิทธิ์การรับบริการ (Authen)" onClose={onClose} footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
       <div className="space-y-3 text-sm">
         <p className="rounded-xl bg-sky-50 p-3 text-xs text-sky-900 ring-1 ring-sky-200"><b>หน้านี้เป็นคิวบันทึกสถานะ — ไม่ได้เปิดสิทธิ์ที่ สปสช. ให้อัตโนมัติ</b> การเปิดสิทธิ์จริงทำที่ QM smart ด้วยบัญชีเจ้าหน้าที่เท่านั้น แล้วนำเลขรหัสที่ได้มากรอกที่นี่ ขั้นตอน: คัดลอกเลขบัตร/เบอร์โทรไปกรอกใน QM smart (บัญชีเจ้าหน้าที่) → ตรวจว่าผู้รับบริการอยู่ด้วยและยินยอม → กดเปิดสิทธิ์ใน QM smart เอง → กลับมากด “เปิดสิทธิ์แล้ว” ที่นี่ ระบบนี้ไม่เปิดสิทธิ์ให้อัตโนมัติ</p>
+        {cnt.requested > 0 && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <SyncNowButton kinds={['authenqm']} label={`ให้เครื่อง JHCIS เปิดสิทธิ์ผ่าน QM smart (${cnt.requested} รายการ)`} doneText="เปิดสิทธิ์ผ่าน QM ล่าสุด" />
+            <p className="mt-1 text-xs text-slate-600">เครื่อง JHCIS จะเปิด QM smart (บัญชีที่เจ้าหน้าที่ล็อกอินไว้ ระบบนี้ไม่เก็บรหัสผ่าน) ใส่เลขบัตรทีละราย กดค้นหา และกด “เปิดสิทธิ์ Authen” ครั้งเดียวต่อราย แล้วบันทึกผลกลับในคิวนี้ ราย/ช่องที่ไม่มีเบอร์โทรจะถูกข้ามให้ดำเนินการเอง</p>
+          </div>
+        )}
         <div role="tablist" className="inline-flex rounded-xl bg-slate-100 p-1">
           {['requested', 'opened', 'cancelled'].map((k) => <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === k ? 'bg-white text-rose-700 shadow' : 'text-slate-600'}`}>{ST[k][0]} ({cnt[k]})</button>)}
         </div>

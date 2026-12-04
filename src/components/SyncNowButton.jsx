@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, Loader2, PlugZap, RefreshCw, X } from 'luc
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 
-const LABEL = { service: 'สถิติบริการ', rights: 'ทะเบียนสิทธิ', pp: 'ผลงาน P&P', targets: 'รายชื่อเป้าหมาย P&P', ncdimport: 'นำเข้า JHCIS', staffsync: 'รายชื่อเจ้าหน้าที่' };
+const LABEL = { service: 'สถิติบริการ', rights: 'ทะเบียนสิทธิ', pp: 'ผลงาน P&P', targets: 'รายชื่อเป้าหมาย P&P', ncdimport: 'นำเข้า JHCIS', staffsync: 'รายชื่อเจ้าหน้าที่', authenqm: 'เปิดสิทธิ์ผ่าน QM' };
 const STALE_MS = 3 * 60 * 1000; // คำขอค้างเกิน 3 นาที ถือว่าเครื่อง JHCIS ไม่ตอบสนอง
 const ONLINE_MS = 90 * 1000; // ตัวรอรับคำสั่งส่งสัญญาณทุก 15 วินาที — เงียบเกิน 90 วินาทีถือว่าหยุดเชื่อมต่อ
 const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : 0);
@@ -109,7 +109,7 @@ export default function SyncNowButton({ kinds, className = '', label = '', befor
     return { active: active.length > 0, stale, failed, last, running: active.some((r) => r.status === 'running') };
   }, [reqs, now, key]); // eslint-disable-line
   const online = useLinkState(watch, now).online;
-  const oldWatcher = online && kinds.some((k) => k === 'ncdimport' || k === 'staffsync') && (Number(watch?.ver) || 0) < 2; // ตัวรอรับคำสั่งบนเครื่อง JHCIS ยังเป็นรุ่นเก่า (ไม่รู้จักคำสั่งนำเข้า)
+  const oldWatcher = online && kinds.some((k) => k === 'ncdimport' || k === 'staffsync' || k === 'authenqm') && (Number(watch?.ver) || 0) < 2; // ตัวรอรับคำสั่งบนเครื่อง JHCIS ยังเป็นรุ่นเก่า (ไม่รู้จักคำสั่งนำเข้า)
   const go = async () => {
     setBusy(true); setErr('');
     try { if (before) await before(); await Promise.all(kinds.map((k) => setDoc(doc(db, 'syncRequests', k), { status: 'pending', requestedAt: serverTimestamp(), requestedBy: profile?.email || '', message: '', kind: k }))); }
