@@ -1,63 +1,64 @@
+import { Suspense, lazy } from 'react';
 import { HashRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FiscalYearProvider } from './context/FiscalYearContext';
 import { can, canRead } from './lib/roles';
 import { REGISTRIES } from './config/registries';
 import { PERSON_REGISTRIES } from './config/personRegistries';
-import PersonRegistry from './pages/PersonRegistry';
+const PersonRegistry = lazy(() => import('./pages/PersonRegistry'));
 import CareLog from './components/CareLog';
-import TelemedPage from './modules/telemed/TelemedPage';
-import TelemedRoom from './modules/telemed/TelemedRoom';
-import TelemedJoin from './modules/telemed/TelemedJoin';
+const TelemedPage = lazy(() => import('./modules/telemed/TelemedPage'));
+const TelemedRoom = lazy(() => import('./modules/telemed/TelemedRoom'));
+const TelemedJoin = lazy(() => import('./modules/telemed/TelemedJoin'));
 import { SMART_VISIT, TELEMED } from './config/careLogs';
-import UnitDuty from './pages/UnitDuty';
-import ServiceStats from './pages/ServiceStats';
-import PmInfo from './modules/pm/PmInfo';
-import HospitalDebt from './modules/pm/HospitalDebt';
-import ReceivableReport from './modules/pm/ReceivableReport';
-import RightsRegistry from './pages/RightsRegistry';
-import PopExport from './pages/PopExport';
-import PPFee from './pages/PPFee';
-import NcdScreening from './pages/NcdScreening';
-import IronProgram from './pages/IronProgram';
-import NcdAsmPublic from './pages/NcdAsmPublic';
-import IronAsmPublic from './pages/IronAsmPublic';
-import ThaiBooking from './pages/ThaiBooking';
-import ThaiBookingPublic from './pages/ThaiBookingPublic';
-import PrintThaiQr from './pages/PrintThaiQr';
+const UnitDuty = lazy(() => import('./pages/UnitDuty'));
+const ServiceStats = lazy(() => import('./pages/ServiceStats'));
+const PmInfo = lazy(() => import('./modules/pm/PmInfo'));
+const HospitalDebt = lazy(() => import('./modules/pm/HospitalDebt'));
+const ReceivableReport = lazy(() => import('./modules/pm/ReceivableReport'));
+const RightsRegistry = lazy(() => import('./pages/RightsRegistry'));
+const PopExport = lazy(() => import('./pages/PopExport'));
+const PPFee = lazy(() => import('./pages/PPFee'));
+const NcdScreening = lazy(() => import('./pages/NcdScreening'));
+const IronProgram = lazy(() => import('./pages/IronProgram'));
+const NcdAsmPublic = lazy(() => import('./pages/NcdAsmPublic'));
+const IronAsmPublic = lazy(() => import('./pages/IronAsmPublic'));
+const ThaiBooking = lazy(() => import('./pages/ThaiBooking'));
+const ThaiBookingPublic = lazy(() => import('./pages/ThaiBookingPublic'));
+const PrintThaiQr = lazy(() => import('./pages/PrintThaiQr'));
 import Layout from './components/Layout';
 import RegistryPage from './components/RegistryPage';
 import { Spinner } from './components/ui';
 import Logo from './components/Logo';
 import Login from './pages/Login';
-import PrintReport from './pages/PrintReport';
-import PrintLeave from './pages/PrintLeave';
-import PrintLeaveReport from './pages/PrintLeaveReport';
-import PrintPersonnel from './pages/PrintPersonnel';
-import PrintVehicleReport from './pages/PrintVehicleReport';
-import PrintVehicle from './pages/PrintVehicle';
-import PrintVehicleQr from './pages/PrintVehicleQr';
-import PrintVehicleDaily from './pages/PrintVehicleDaily';
-import Dashboard from './pages/Dashboard';
-import GlobalSearch from './pages/GlobalSearch';
-import ComingSoon from './pages/ComingSoon';
-import Personnel from './pages/Personnel';
-import UserAccounts from './pages/UserAccounts';
-import Leave from './pages/Leave';
-import Assignments from './pages/Assignments';
-import GroupPage from './pages/GroupPage';
-import VehicleReport from './pages/VehicleReport';
-import Backup from './pages/Backup';
-import Account from './pages/ChangePassword';
-import SettingsPage from './pages/SettingsPage';
-import BudgetPlan from './pages/BudgetPlan';
-import BudgetCat from './pages/BudgetCat';
-import SurveyHome from './modules/survey/SurveyHome';
-import SurveyPublic from './modules/survey/SurveyPublic';
-import OutbreakHome from './modules/outbreak/OutbreakHome';
-import OutbreakMapPage from './modules/outbreak/OutbreakMapPage';
-import OutbreakCase from './modules/outbreak/OutbreakCase';
-import FormSamples from './modules/outbreak/FormSamples';
+const PrintReport = lazy(() => import('./pages/PrintReport'));
+const PrintLeave = lazy(() => import('./pages/PrintLeave'));
+const PrintLeaveReport = lazy(() => import('./pages/PrintLeaveReport'));
+const PrintPersonnel = lazy(() => import('./pages/PrintPersonnel'));
+const PrintVehicleReport = lazy(() => import('./pages/PrintVehicleReport'));
+const PrintVehicle = lazy(() => import('./pages/PrintVehicle'));
+const PrintVehicleQr = lazy(() => import('./pages/PrintVehicleQr'));
+const PrintVehicleDaily = lazy(() => import('./pages/PrintVehicleDaily'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const GlobalSearch = lazy(() => import('./pages/GlobalSearch'));
+const ComingSoon = lazy(() => import('./pages/ComingSoon'));
+const Personnel = lazy(() => import('./pages/Personnel'));
+const UserAccounts = lazy(() => import('./pages/UserAccounts'));
+const Leave = lazy(() => import('./pages/Leave'));
+const Assignments = lazy(() => import('./pages/Assignments'));
+const GroupPage = lazy(() => import('./pages/GroupPage'));
+const VehicleReport = lazy(() => import('./pages/VehicleReport'));
+const Backup = lazy(() => import('./pages/Backup'));
+const Account = lazy(() => import('./pages/ChangePassword'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const BudgetPlan = lazy(() => import('./pages/BudgetPlan'));
+const BudgetCat = lazy(() => import('./pages/BudgetCat'));
+const SurveyHome = lazy(() => import('./modules/survey/SurveyHome'));
+const SurveyPublic = lazy(() => import('./modules/survey/SurveyPublic'));
+const OutbreakHome = lazy(() => import('./modules/outbreak/OutbreakHome'));
+const OutbreakMapPage = lazy(() => import('./modules/outbreak/OutbreakMapPage'));
+const OutbreakCase = lazy(() => import('./modules/outbreak/OutbreakCase'));
+const FormSamples = lazy(() => import('./modules/outbreak/FormSamples'));
 
 function Blocked({ problem, error }) {
   const { logout, user, profile } = useAuth();
@@ -208,7 +209,8 @@ function Shell() {
   if (problem || !profile) return <Blocked problem={problem} error={error} />;
   return (
     <FiscalYearProvider>
-      <Routes>
+      <Suspense fallback={<Spinner />}>
+<Routes>
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="search" element={<GlobalSearch />} />
@@ -256,6 +258,7 @@ function Shell() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
+</Suspense>
     </FiscalYearProvider>
   );
 }
@@ -264,7 +267,8 @@ export default function App() {
   return (
     <HashRouter>
       <AuthProvider>
-        <Routes>
+        <Suspense fallback={<Spinner />}>
+<Routes>
           {/* หน้าสาธารณะ (ไม่ต้องล็อกอิน): จองคิวแพทย์แผนไทยผ่าน QR Code + ป้าย QR สำหรับพิมพ์ */}
           <Route path="/ncd-asm" element={<NcdAsmPublic />} />
           <Route path="/iron-asm" element={<IronAsmPublic />} />
@@ -282,6 +286,7 @@ export default function App() {
           <Route path="/print-vehicle-report" element={<PrintVehicleReportGate />} />
           <Route path="/*" element={<Shell />} />
         </Routes>
+</Suspense>
       </AuthProvider>
     </HashRouter>
   );
