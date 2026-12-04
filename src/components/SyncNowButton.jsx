@@ -31,6 +31,22 @@ export function StartWatchLink({ className = '' }) {
   return <a href="nsnwatch://start" className={`btn btn-outline ${className}`} title="สั่งเปิด run-watch.bat บนเครื่องนี้ (ต้องติดตั้ง install-watch-link.bat บนเครื่อง JHCIS ก่อน 1 ครั้ง และเปิดเว็บจากเครื่อง JHCIS)"><PlugZap className="h-4 w-4" /> เปิดตัวรอรับคำสั่ง (run-watch)</a>;
 }
 
+
+// ปุ่มบนหน้าคัดกรอง: ถ้าตัวรอรับคำสั่งทำงานอยู่แล้ว แสดงสถานะสีเขียว (ไม่ต้องกด) ถ้ายังไม่ทำงาน กดเพื่อสั่งเปิด พร้อมบอกผล
+export function WatchStarter({ className = '' }) {
+  const [watch, setWatch] = useState(null); const [now, setNow] = useState(Date.now()); const [sent, setSent] = useState(0);
+  useEffect(() => onSnapshot(doc(db, 'settings', 'syncWatcher'), (s) => setWatch(s.exists() ? s.data() : null), () => setWatch(null)), []);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
+  const { online } = useLinkState(watch, now);
+  if (online) return <span className={`inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 ${className}`} role="status"><span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" /></span>ตัวรอรับคำสั่ง (run-watch) ทำงานอยู่แล้ว</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <a href="nsnwatch://start" onClick={() => setSent(Date.now())} className={`btn btn-outline ${className}`} title="สั่งเปิด run-watch.bat บนเครื่อง JHCIS"><PlugZap className="h-4 w-4" /> เปิดตัวรอรับคำสั่ง (run-watch)</a>
+      {sent > 0 && now - sent < 90000 && <span className="max-w-xs text-xs text-amber-800">ส่งคำสั่งแล้ว รอ 15–30 วินาที ถ้ายังไม่ขึ้นสีเขียว: เปิดเว็บจากเครื่อง asus และรัน install-watch-link.bat ที่ C:\nsn-sync 1 ครั้ง หรือดับเบิลคลิก run-watch.bat เอง</span>}
+    </span>
+  );
+}
+
 export function JhcisLinkStatus({ watch, now }) {
   const [open, setOpen] = useState(false);
   const { online, seen, cause } = useLinkState(watch, now);
