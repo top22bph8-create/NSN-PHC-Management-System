@@ -8,6 +8,8 @@ import { ncdAsmFind, ncdAsmInfo, ncdAsmRoster, ncdAsmSubmit } from '../lib/ncdPu
 import { isDigitQuery, searchPeople } from '../lib/personSearch';
 import { ageFromBirth } from '../lib/ncdScreen';
 import ScreenWizard from './ncd/ScreenWizard';
+import VhvPicker from '../components/VhvPicker';
+import LetterChips, { firstLetter } from '../components/LetterChips';
 
 const KEY = 'ncdAsmName';
 const getName = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
@@ -18,7 +20,7 @@ const norm = (t) => String(t || '').replace(/\s+/g, '').toLowerCase();
 
 // รายชื่อกลุ่มเป้าหมายของหมู่บ้าน (เฉพาะคนที่ยังไม่ได้คัดกรองปีงบนี้) แยกกลุ่มอายุ/เพศ + ค้นหาชื่อทันทีขณะพิมพ์
 function Roster({ people, doneIds, onPick, k, v }) {
-  const [g, setG] = useState(''); const [q, setQ] = useState(''); const [found, setFound] = useState(null); const [fbusy, setFbusy] = useState(false); const byNum = isDigitQuery(q);
+  const [g, setG] = useState(''); const [ltr, setLtr] = useState(''); const [q, setQ] = useState(''); const [found, setFound] = useState(null); const [fbusy, setFbusy] = useState(false); const byNum = isDigitQuery(q);
   // ค้นด้วยเลขบัตร (≥ 4 หลัก) ผ่านเซิร์ฟเวอร์ — เลขบัตรเต็มไม่ถูกส่งมาที่เครื่อง อสม.
   useEffect(() => { if (!byNum) { setFound(null); return undefined; } let live = true; setFbusy(true); const t = setTimeout(() => { ncdAsmFind({ k, v, q: q.replace(/\D/g, '') }).then((r) => live && setFound(r.people || [])).catch(() => live && setFound([])).finally(() => live && setFbusy(false)); }, 350); return () => { live = false; clearTimeout(t); }; }, [q, byNum, k, v]);
   const list = useMemo(() => people.filter((p) => !doneIds.has(p.id)).map((p) => ({ ...p, age: ageFromBirth(p.birth) })).filter((p) => p.age != null), [people, doneIds]);
@@ -26,8 +28,8 @@ function Roster({ people, doneIds, onPick, k, v }) {
   const inGroup = (p) => { const fn = GROUPS.find(([kk]) => kk === g)?.[2]; return !fn || fn(p.age, p.sex); };
   const matched = useMemo(() => {
     if (byNum) return (found || []).map((p) => ({ ...p, age: ageFromBirth(p.birth), _score: 3 })).filter((p) => p.age != null && inGroup(p));
-    return searchPeople(list.filter(inGroup), q, (p) => p.name, 500);
-  }, [list, g, q, byNum, found]); // eslint-disable-line react-hooks/exhaustive-deps
+    return searchPeople(list.filter(inGroup).filter((p) => !ltr || firstLetter(p.name) === ltr), q, (p) => p.name, 500);
+  }, [list, g, ltr, q, byNum, found]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => (q ? matched : [...matched].sort((a, b) => a.name.localeCompare(b.name, 'th'))).slice(0, 80), [matched, q]);
   const total = matched.length;
   return (
@@ -38,6 +40,7 @@ function Roster({ people, doneIds, onPick, k, v }) {
             className={`min-h-14 rounded-xl border-2 px-2 text-sm font-semibold transition ${g === k ? 'border-rose-600 bg-rose-50 text-rose-800' : 'border-slate-200 bg-white text-slate-700'}`}>{t}<div className="text-xs font-normal opacity-70">ยังไม่คัดกรอง {counts[k]} คน</div></button>
         ))}
       </div>
+      <LetterChips names={list.filter(inGroup).map((p) => p.name)} value={ltr} onChange={setLtr} />
       <div className="relative"><input aria-label="ค้นหาด้วยเลขบัตรหรือชื่อ" className="input !h-12" inputMode="search" placeholder="เลขบัตร หรือ ชื่อ/นามสกุล 2 ตัวอักษรแรก" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
       <div className="text-xs text-slate-500">{fbusy ? 'กำลังค้นหาด้วยเลขบัตร…' : `พบ ${total} คน${total > shown.length ? ` (แสดง ${shown.length} คนแรก — พิมพ์เพิ่มเพื่อกรอง)` : ''}`}{q && !byNum && shown.some((p) => p._score < 3) ? ' · รายการที่มีป้าย “ใกล้เคียง” คือชื่อที่คล้ายกับที่พิมพ์' : ''}{!q ? ' · พิมพ์ชื่อหรือนามสกุล 2 ตัวอักษรแรก หรือเลขบัตร 4 หลักขึ้นไป' : ''}</div>
       <ul className="space-y-2">
@@ -74,8 +77,7 @@ export default function NcdAsmPublic() {
         {err && <div className="rounded-2xl bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200" role="alert">{err}</div>}
         {info && (<>
           <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <label htmlFor="asm-name" className="mb-1 block text-sm font-medium">ชื่อ-สกุล อสม. ผู้คัดกรอง</label>
-            <input id="asm-name" className={`input !h-12 ${asm.trim().length < 2 ? '!border-amber-500 !ring-2 !ring-amber-300' : ''}`} value={asm} onChange={(e) => { setAsm(e.target.value); putName(e.target.value); }} placeholder="เช่น นางสมศรี ใจดี" autoComplete="name" />
+            <VhvPicker names={roster?.vhv || []} value={asm} onChange={(x) => { setAsm(x); putName(x); }} />
             {asm.trim().length < 2 ? <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-800" role="alert">⚠️ เครื่องนี้ยังไม่มีชื่อ อสม. — พิมพ์ชื่อ-สกุลของท่านในช่องนี้ก่อน (อย่างน้อย 2 ตัวอักษร) ปุ่มบันทึกและรายชื่อจึงจะใช้งานได้</p> : <p className="mt-1 text-xs text-slate-500">จำชื่อไว้ในเครื่องนี้ ไม่ต้องกรอกซ้ำ (เปลี่ยนเครื่องต้องกรอกใหม่)</p>}
           </div>
           {last && <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200" role="status"><CheckCircle2 className="h-5 w-5 shrink-0" />บันทึกผลของ <b>{last}</b> แล้ว · วันนี้ส่งแล้ว {count} ราย</div>}

@@ -5,6 +5,8 @@ import { CheckCircle2, Loader2 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { ORG_SHORT, ORG_UNDER } from '../config/brand';
 import { ncdAsmInfo, ironAsmRoster, ironAsmSubmit } from '../lib/ncdPublic';
+import VhvPicker from '../components/VhvPicker';
+import LetterChips, { firstLetter } from '../components/LetterChips';
 import { ageFromBirth, calcBmi } from '../lib/ncdScreen';
 import IronFields, { IRON_EMPTY } from './iron/IronFields';
 
@@ -16,7 +18,7 @@ const norm = (t) => String(t || '').replace(/\s+/g, '').toLowerCase();
 export default function IronAsmPublic() {
   const [sp] = useSearchParams(); const k = sp.get('k') || ''; const v = sp.get('v') || '';
   const [info, setInfo] = useState(null); const [roster, setRoster] = useState(null); const [err, setErr] = useState('');
-  const [asm, setAsm] = useState(getName()); const [q, setQ] = useState(''); const [pick, setPick] = useState(null);
+  const [asm, setAsm] = useState(getName()); const [q, setQ] = useState(''); const [ltr, setLtr] = useState(''); const [pick, setPick] = useState(null);
   const [f, setF] = useState(IRON_EMPTY()); const [busy, setBusy] = useState(false); const [ferr, setFerr] = useState(''); const [last, setLast] = useState(''); const [count, setCount] = useState(0); const [doneIds, setDoneIds] = useState(new Set());
   useEffect(() => {
     if (!k || !v) { setErr('ไม่พบรหัสในลิงก์ กรุณาสแกน QR Code ใหม่'); return; }
@@ -24,7 +26,7 @@ export default function IronAsmPublic() {
     ironAsmRoster({ k, v }).then(setRoster).catch((e) => setErr(e.message));
   }, [k, v]);
   const list = useMemo(() => (roster?.people || []).filter((p) => !doneIds.has(p.id)).map((p) => ({ ...p, age: ageFromBirth(p.birth) })).filter((p) => p.age != null && p.age >= 13 && p.age <= 45), [roster, doneIds]);
-  const shown = useMemo(() => { const nq = norm(q); return list.filter((p) => !nq || norm(p.name).includes(nq)).sort((a, b) => a.name.localeCompare(b.name, 'th')).slice(0, 80); }, [list, q]);
+  const shown = useMemo(() => { const nq = norm(q); return list.filter((p) => (!nq || norm(p.name).includes(nq)) && (!ltr || firstLetter(p.name) === ltr)).sort((a, b) => a.name.localeCompare(b.name, 'th')).slice(0, 80); }, [list, q, ltr]);
   const set = (key, val) => setF((p) => ({ ...p, [key]: val }));
   const vName = info?.villages?.find((x) => x.no === v)?.name || '';
   const submit = async () => {
@@ -47,8 +49,7 @@ export default function IronAsmPublic() {
         {err && <div className="rounded-2xl bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200" role="alert">{err}</div>}
         {info && !err && (<>
           <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <label htmlFor="asm-name" className="mb-1 block text-sm font-medium">ชื่อ-สกุล อสม. ผู้บันทึก</label>
-            <input id="asm-name" className="input !h-12" value={asm} onChange={(e) => { setAsm(e.target.value); putName(e.target.value); }} placeholder="เช่น นางสมศรี ใจดี" autoComplete="name" />
+            <VhvPicker names={roster?.vhv || []} value={asm} onChange={(x) => { setAsm(x); putName(x); }} label="ชื่อ-สกุล อสม. ผู้บันทึก" />
           </div>
           {last && <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200" role="status"><CheckCircle2 className="h-5 w-5 shrink-0" />บันทึกผลของ <b>{last}</b> แล้ว · ส่งแล้ว {count} ราย</div>}
           <div className="rounded-2xl bg-rose-50 p-3 text-center text-sm font-semibold text-rose-800 ring-1 ring-rose-200">หมู่ที่ {v} {vName}{roster?.asOf ? <span className="block text-xs font-normal opacity-80">รายชื่อ ณ {roster.asOf}</span> : null}</div>
@@ -56,6 +57,7 @@ export default function IronAsmPublic() {
           {roster && asm.trim().length < 2 && <p className="text-center text-xs text-slate-500">กรอกชื่อ อสม. ก่อน เพื่อแสดงรายชื่อ</p>}
           {roster && asm.trim().length >= 2 && !pick && (
             <div className="space-y-3">
+              <LetterChips names={list.map((p) => p.name)} value={ltr} onChange={setLtr} />
               <div className="relative"><input aria-label="ค้นหาชื่อ" className="input !h-12" placeholder="พิมพ์ชื่อหรือนามสกุล" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
               <div className="text-xs text-slate-500">ยังไม่ได้รับยา {list.length} คน{list.length > shown.length ? ` (แสดง ${shown.length} คนแรก — พิมพ์ชื่อเพื่อกรอง)` : ''}</div>
               <ul className="space-y-2">
