@@ -19,8 +19,7 @@ import IronFields, { Field } from './iron/IronFields';
 import PrintForms, { printOne } from './ncd/PrintForms';
 import AuthenQueue from './ncd/AuthenQueue';
 import AsmDaily from './ncd/AsmDaily';
-import VillageReport from './ncd/VillageReport';
-import { DailyReport } from './ncd/ScreenList';
+import IronReport from './ncd/IronReport';
 import { JhcisModal } from './ncd/NcdTools';
 import { WatchStarter } from '../components/SyncNowButton';
 import { searchPeople } from '../lib/personSearch';
@@ -205,7 +204,6 @@ const Grp = ({ title, c, children }) => <div className={`rounded-2xl bg-white p-
 export default function IronProgram() {
   const villages = useVillages(); const { st, err, busy, load } = useStatus();
   const [rows, setRows] = useState(null); const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [qbusy, setQbusy] = useState(false); const [msg, setMsg] = useState(''); const [tab, setTab] = useState('overview'); const [v, setV] = useState(''); const [m, setM] = useState('');
-  const [repDate, setRepDate] = useState(todayStr());
   const authenWait = (rows || []).filter((r) => r.authen?.status === 'requested').length; const asmWait = (rows || []).filter((r) => r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending').length;
   useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => deriveRow({ id: d.id, ...d.data() })).filter((r) => r.program === 'iron').sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)))), () => setRows([])), []);
   const list = useMemo(() => { const t = q.trim(); if (!t) return rows || []; if (/^\d/.test(t)) return (rows || []).filter((r) => String(r.cid || '').includes(t.replace(/\D/g, ''))); return searchPeople(rows || [], t, (r) => r.name, 200); }, [rows, q]);
@@ -229,7 +227,7 @@ export default function IronProgram() {
     <div className="space-y-4">
       <PageHeader icon={Heart} emoji="🌸" tone="from-rose-500 via-pink-500 to-orange-400" title="โครงการ “สาวไทยแก้มแดง”" subtitle="ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง” 🩷 · หญิงอายุ 13–45 ปี · ยาเสริมธาตุเหล็ก + โฟลิก · คัดกรอง NCD" />
       <div className="space-y-2">
-        <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑨ (แต่ละกลุ่มจัดตามหน้าที่)</p>
+        <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑧ (แต่ละกลุ่มจัดตามหน้าที่)</p>
         <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-4">
           <Grp title="เตรียมก่อนเริ่มงาน" c={['ring-sky-200', 'text-sky-800', 'bg-sky-500']}>
             <WatchStarter num="①" className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
@@ -245,8 +243,7 @@ export default function IronProgram() {
             <TB n="⑦" cls="from-violet-500 to-purple-600 text-white" onClick={() => setM('jhcis')}><DatabaseZap className="h-5 w-5" /> นำเข้า JHCIS</TB>
           </Grp>
           <Grp title="รายงาน" c={['ring-emerald-200', 'text-emerald-800', 'bg-emerald-500']}>
-            <TB n="⑧" cls="from-emerald-400 to-teal-500 text-white" onClick={() => setM('daily')}><FileSpreadsheet className="h-5 w-5" /> รายงานประจำวัน</TB>
-            <TB n="⑨" cls="from-teal-500 to-cyan-600 text-white" onClick={() => setM('village')}><MapPinned className="h-5 w-5" /> รายงานแยกหมู่บ้าน (ปกติ/เสี่ยง) + Excel</TB>
+            <TB n="⑧" cls="from-emerald-400 to-teal-500 text-white" onClick={() => setM('report')}><FileSpreadsheet className="h-5 w-5" /> รายงานสาวไทยแก้มแดง (วัน/หมู่บ้าน/Excel)</TB>
           </Grp>
         </div>
       </div>
@@ -282,8 +279,7 @@ export default function IronProgram() {
       {m === 'asm' && <AsmDaily rows={rows || []} onClose={() => setM('')} />}
       {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
       {m === 'jhcis' && <JhcisModal rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
-      {m === 'daily' && <DailyReport rows={rows || []} villages={villages} date={repDate} setDate={setRepDate} label="โครงการสาวไทยแก้มแดง" onClose={() => setM('')} />}
-      {m === 'village' && <VillageReport rows={rows || []} villages={villages} label="โครงการสาวไทยแก้มแดง" onClose={() => setM('')} />}
+      {m === 'report' && <IronReport rows={rows || []} villages={villages} initDay onClose={() => setM('')} />}
       {form && <IronForm villages={villages} init={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
       {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'iron-program', label: del.name }); setDel(null); load(v); }} />}
     </div>

@@ -3,6 +3,7 @@
 import { DM_SYM } from './ncdScreen';
 import { escH } from './surveyPrint';
 import { fmtDate } from './thai';
+import { ORG_CSS, orgBand } from './formHeader';
 
 const fyBE = (d) => { const s = String(d || ''); if (!/^\d{4}-\d{2}/.test(s)) return ''; const y = Number(s.slice(0, 4)); return (Number(s.slice(5, 7)) >= 10 ? y + 1 : y) + 543; };
 const cb = (on) => `<i class="cb${on ? ' on' : ''}">${on ? '✓' : ''}</i>`;
@@ -21,7 +22,8 @@ function formHtml(r, blank) {
   const bp = (a, b) => (a === '' && b === '' ? '' : `${a}/${b}`);
   const mood = R.q2a === true || R.q2b === true || R.q2a === false;
   return `<div class="fm">
-<div class="t1"><b>แบบฟอร์มการตรวจสุขภาพประชาชน (15 ปีขึ้นไป)</b> รพ.สต.บ้านหนองสนม <b>ปีงบประมาณ ${blank ? '2570' : fyBE(R.screenDate) || '2570'}</b> &nbsp; วันที่ตรวจ ${dots(blank ? '' : fmtDate(R.screenDate), 110)}</div>
+${orgBand(blank ? '2570' : String(fyBE(R.screenDate) || '2570'))}
+<div class="t1"><b>แบบฟอร์มการตรวจสุขภาพประชาชน (15 ปีขึ้นไป)</b> &nbsp; วันที่ตรวจ ${dots(blank ? '' : fmtDate(R.screenDate), 110)}</div>
 <div class="bar"><div class="bx1">${cb(g15)} 15-34 ปี &nbsp; ${cb(g35)} 35-59 ปี</div><div class="bx1">${cb(R.sex === 'M')} ชาย &nbsp; ${cb(R.sex === 'F')} หญิง</div><div class="bx1 w">โทร ${dots(blank ? '' : (R.phone || R.authen?.phone || ''), 80)}</div><div class="bx1">${cb(!blank && R.authen?.status === 'opened')} Authen แล้ว &nbsp; ${cb(!blank && R.jhcis === 'done')} ลง jhcis แล้ว</div></div>
 <div class="ln"><span>เลขบัตรประชาชน ${dots(blank ? '' : R.cid, 150)}</span><span>ชื่อ-สกุล ${dots(blank ? '' : R.name, 200)}</span><span>อายุ ${dots(age, 40)} ปี</span></div>
 <div class="ln"><span>บ้านเลขที่ ${dots(blank ? '' : R.houseNo, 50)}</span><span>หมู่ที่ ${dots(blank ? '' : R.villageNo, 36)}</span><span>ต. ${dots(blank ? '' : (R.tambon || 'เชียงเครือ'), 90)}</span><span>น้ำหนัก ${dots(R.weight ?? '', 44)} กก.</span><span>ส่วนสูง ${dots(R.height ?? '', 44)} ซม.</span><span>รอบเอว ${dots(R.waist ?? '', 44)} ซม.</span></div>
@@ -46,11 +48,12 @@ export function openNcdFormPrint(rows, { blank = false } = {}) {
   const pages = [];
   for (let i = 0; i < list.length; i += 2) pages.push(`<section class="pg">${formHtml(list[i], blank)}${list[i + 1] ? formHtml(list[i + 1], blank) : '<div class="fm"></div>'}</section>`);
   w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>แบบฟอร์มการตรวจสุขภาพประชาชน (15 ปีขึ้นไป)${blank ? ' (ฟอร์มเปล่า)' : ''}</title><style>
+${ORG_CSS}
 @page{size:A4 portrait;margin:8mm}
 *{box-sizing:border-box}body{font-family:'Sarabun','TH Sarabun New','Noto Sans Thai',Tahoma,sans-serif;font-size:11.5px;color:#000;margin:0;line-height:1.45}
 .pg{page-break-after:always;height:281mm;display:flex;flex-direction:column;gap:4mm}.pg:last-child{page-break-after:auto}
 .fm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2.2mm;border-bottom:1px dashed #666;padding-bottom:3mm;min-height:0;overflow:hidden}.fm:last-child{border-bottom:0}
-.t1{font-size:12.5px}.bar{display:flex;gap:5px;font-size:11px}.bx1{border:1.4px solid #000;border-radius:5px;padding:3px 6px;white-space:nowrap}.bx1.w{flex:1;min-width:0;overflow:hidden}
+.orgb img{height:30px;width:30px}.o1{font-size:12.5px}.o2{font-size:10px}.t1{font-size:12.5px}.bar{display:flex;gap:5px;font-size:11px}.bx1{border:1.4px solid #000;border-radius:5px;padding:3px 6px;white-space:nowrap}.bx1.w{flex:1;min-width:0;overflow:hidden}
 .ln{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
 u.dt{text-decoration:none;border-bottom:1px dotted #000;display:inline-block;padding:0 3px;text-align:center;font-weight:600}
 .bd{border:1.4px solid #000;padding:2px 6px}.rw{padding:1.5px 0}.g2{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #000}.g2>div:first-child{border-right:1px solid #000}

@@ -1,5 +1,7 @@
 // แบบคัดกรองกระดาษสำหรับ อสม. (A4 หน้าเดียวต่อแบบ) — ฟิลด์ตรงกับแบบฟอร์มในแอป (ScreenWizard / IronFields)
 // buildFormsHtml(keys) สร้างเอกสาร HTML เต็มหน้า เปิดในหน้าต่างใหม่แล้วสั่งพิมพ์
+import { ORG_CSS, fyBEOf, orgBand } from './formHeader';
+let CUR = null; // ข้อมูลของแบบที่กำลังสร้าง (ใช้คำนวณปีงบประมาณบนหัวแบบ)
 export const FORM_LIST = [
   { key: 'ncd-M-15', title: 'NCD ชาย 15–34 ปี', sex: 'M', grp: '15-34' },
   { key: 'ncd-F-15', title: 'NCD หญิง 15–34 ปี', sex: 'F', grp: '15-34' },
@@ -15,7 +17,7 @@ const opts = (...a) => a.map((x) => (Array.isArray(x) ? cb(x[0], !!x[1]) : cb(x)
 const line = (label, w = '', val = '') => `<span class="fl" style="${w}"><b>${label}</b><i>${esc(val)}</i></span>`;
 const boxes = (n, v = '') => { const ds = String(v || '').replace(/\D/g, ''); return `<span class="cid">${Array.from({ length: n }, (_, i) => `<u>${esc(ds[i] || '')}</u>`).join('')}</span>`; };
 const thDate = (iso) => { if (!iso) return ''; const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${Number(m[3])}/${Number(m[2])}/${Number(m[1]) + 543}` : String(iso); };
-const head = (title, sub, tag) => `<div class="hd"><div><div class="t1">รพ.สต.บ้านหนองสนม</div><div class="t2">${title}</div><div class="t3">${sub}</div></div><div class="tag">${tag}</div></div>`;
+const head = (title, sub, tag) => `<div class="hd"><div>${orgBand(fyBEOf(CUR?.screenDate) || undefined)}<div class="t2">${title}</div><div class="t3">${sub}</div></div><div class="tag">${tag}</div></div>`;
 const A = (a, v) => Array.isArray(a) && a.includes(v);
 
 const person = (sex, d) => { const x = d || {}; return `<div class="sec"><div class="st">1. ข้อมูลบุคคล</div>
@@ -90,7 +92,7 @@ export function formKeyFor(r) {
   return `ncd-${sex}-${g === '15-34' ? '15' : '35'}`;
 }
 
-const CSS = `@page{size:A4;margin:9mm 10mm}*{box-sizing:border-box}
+const CSS = `${ORG_CSS}@page{size:A4;margin:9mm 10mm}*{box-sizing:border-box}
 body{font-family:"Sarabun","TH Sarabun New","Noto Sans Thai",Tahoma,sans-serif;font-size:10.4pt;line-height:1.5;color:#111;margin:0}
 .page{page-break-after:always;height:277mm;overflow:hidden}.page:last-child{page-break-after:auto}
 .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:3px;margin-bottom:3px}
@@ -115,7 +117,7 @@ body{font-family:"Sarabun","TH Sarabun New","Noto Sans Thai",Tahoma,sans-serif;f
 // items: รายการ key (แบบเปล่า) หรือ { key, data } (แบบดึงข้อมูลจากการคัดกรอง)
 export function buildFormsHtml(items) {
   const pages = items.map((it) => (typeof it === 'string' ? { key: it } : it)).map(({ key, data }) => {
-    const f = FORM_LIST.find((x) => x.key === key); if (!f) return '';
+    const f = FORM_LIST.find((x) => x.key === key); if (!f) return ''; CUR = data || null;
     return `<div class="page">${f.iron ? ironForm(data) : ncdForm(f.sex, f.grp, data)}</div>`;
   }).join('');
   return `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>แบบคัดกรอง อสม.</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>${CSS}</style></head><body><div class="bar">พิมพ์ A4 · ปิดตัวเลือก “ส่วนหัวและท้ายกระดาษ” ·&nbsp;<button onclick="window.print()">พิมพ์</button><button onclick="window.close()">ปิด</button></div>${pages}</body></html>`;

@@ -41,10 +41,12 @@ export default function IronFields({ f, set, showDrugs = true, bmi }) {
           </div>
         </fieldset>
         {showDrugs && <fieldset className="rounded-xl border p-3"><legend className="px-1 text-sm font-semibold">ยาที่จ่าย</legend>
+          <div className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-900 ring-1 ring-rose-200"><b>เกณฑ์ สปสช.:</b> หญิงไทยอายุ 13–45 ปี ทุกสิทธิ ไม่ต้องพบแพทย์ · ยาเสริมธาตุเหล็กและกรดโฟลิก <b>52 เม็ด/คน/ปี</b> (สัปดาห์ละ 1 เม็ด) · ต้องยืนยันตัวตน (Authen) ด้วยบัตรประชาชน · อัตราจ่าย 80 บาท/คน/ปี</div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Ferrous fumarate 200 mg (เม็ด) — 1×3 หลังอาหาร"><input className={inp} inputMode="numeric" value={f.ferrousQty} onChange={(e) => set('ferrousQty', e.target.value)} /></Field>
             <Field label="Folic acid 5 mg (เม็ด) — 1 เม็ดก่อนนอน"><input className={inp} inputMode="numeric" value={f.folicQty} onChange={(e) => set('folicQty', e.target.value)} /></Field>
           </div>
+          {(Number(f.ferrousQty) !== 52 || Number(f.folicQty) !== 52) && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">จำนวนยาไม่ใช่ 52 เม็ด — ผิดจากปริมาณมาตรฐานตาม สปสช. (52 เม็ด/ปี) ตรวจสอบก่อนบันทึก</p>}
           <p className="mt-2 text-xs text-slate-500">รหัสวินิจฉัยที่ลง: Z13.0 (หลัก), Z13.1, Z13.3, Z13.6 · อาการสำคัญ: โครงการแก้ไขใสไม่ซีด · เจ้าหน้าที่ต้องกด "ปิดสิทธิ" ใน JHCIS เอง</p>
         </fieldset>}
     </>
