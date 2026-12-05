@@ -6,6 +6,7 @@ import { Badge, Modal } from '../../components/ui';
 import { feeStatus } from '../../lib/ncdScreen';
 import { OVL } from './NcdTools';
 import { printOne } from './PrintForms';
+import VillageReport from './VillageReport';
 
 const OV = { normal: 'bg-emerald-100 text-emerald-800', risk: 'bg-yellow-100 text-yellow-800', suspect: 'bg-red-100 text-red-800' };
 const DOT = { normal: 'bg-emerald-500', risk: 'bg-amber-400', suspect: 'bg-red-500' };
@@ -120,7 +121,7 @@ function DailyReport({ rows, villages, date, setDate, onClose }) {
 }
 
 export default function ScreenList({ list, allRows, villages, onEdit, onDelete, onApprove }) {
-  const [mode, setMode] = useState('day'); const [open, setOpen] = useState({}); const [repOpen, setRepOpen] = useState(false); const [repDate, setRepDate] = useState(todayStr()); const [showAll, setShowAll] = useState(false);
+  const [mode, setMode] = useState('day'); const [open, setOpen] = useState({}); const [repOpen, setRepOpen] = useState(false); const [repDate, setRepDate] = useState(todayStr()); const [showAll, setShowAll] = useState(false); const [vrOpen, setVrOpen] = useState(false);
   const a = { edit: onEdit, del: onDelete, approve: onApprove };
   const days = useMemo(() => { const m = {}; list.forEach((r) => { (m[r.screenDate || '-'] ||= []).push(r); }); return Object.entries(m).sort((x, y) => String(y[0]).localeCompare(String(x[0]))); }, [list]);
   const vils = useMemo(() => { const m = {}; list.forEach((r) => { (m[String(r.villageNo || '-')] ||= []).push(r); }); return Object.entries(m).sort((x, y) => Number(x[0]) - Number(y[0])); }, [list]);
@@ -135,6 +136,7 @@ export default function ScreenList({ list, allRows, villages, onEdit, onDelete, 
           {MODES.map(([k, t, Ic]) => <button key={k} role="tab" aria-selected={mode === k} type="button" onClick={() => setMode(k)} className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition ${mode === k ? 'bg-white text-rose-700 shadow' : 'text-slate-500 hover:text-slate-700'}`}><Ic className="h-4 w-4" /> {t}{k === 'all' ? ` (${list.length})` : ''}</button>)}
         </div>
         <span className="flex-1" />
+        <button type="button" onClick={() => setVrOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><MapPinned className="h-5 w-5" /> รายงานผลแยกหมู่บ้าน (ปกติ/เสี่ยง)</button>
         <button type="button" onClick={() => { setRepDate(first && first !== '-' ? first : todayStr()); setRepOpen(true); }} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"><ClipboardList className="h-5 w-5" /> รายงานคัดกรองประจำวัน</button>
       </div>
 
@@ -161,6 +163,7 @@ export default function ScreenList({ list, allRows, villages, onEdit, onDelete, 
           {list.map((r) => <Person key={r.id} r={r} a={a} />)}
         </div>
       ))}
+      {vrOpen && <VillageReport rows={allRows || list} villages={villages} onClose={() => setVrOpen(false)} />}
       {repOpen && <DailyReport rows={allRows || list} villages={villages} date={repDate} setDate={setRepDate} onClose={() => setRepOpen(false)} />}
     </div>
   );
