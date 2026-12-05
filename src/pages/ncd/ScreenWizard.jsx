@@ -32,17 +32,17 @@ const GRP_TONE = { '15-34': 'bg-teal-50 text-teal-900 ring-teal-300', '35-59': '
 // การ์ดคำถามสีๆ: ตัวเลือกแต่ละข้อมีสีของตัวเอง (เขียว = ดี, เหลือง = ควรระวัง, แดง = เสี่ยง) ใช้ opts เป็น [ค่า, ข้อความ, สี]
 function Card({ tone = 'sky', title, children }) {
   const t = TONES[tone] || TONES.sky;
-  return <div className={`overflow-hidden rounded-2xl p-3 ring-1 ${t.card}`}><div className={`mb-2 flex items-center gap-2 text-base font-bold ${t.title}`}><span className={`h-5 w-1.5 rounded-full ${t.bar}`} />{title}</div>{children}</div>;
+  return <div className={`overflow-hidden rounded-2xl p-3 ring-1 ${t.card}`}><div className={`mb-1.5 flex items-center gap-2 text-[15px] font-bold ${t.title}`}><span className={`h-5 w-1.5 rounded-full ${t.bar}`} />{title}</div>{children}</div>;
 }
 function Seg({ label, value, onChange, opts, id, tone = 'sky' }) {
   const t = TONES[tone] || TONES.sky;
   return (
-    <div role="group" aria-labelledby={id} className={`rounded-2xl p-3 ring-1 ${t.card}`}>
-      <div id={id} className={`mb-2 flex items-center gap-2 text-base font-bold leading-snug ${t.title}`}><span className={`h-5 w-1.5 shrink-0 rounded-full ${t.bar}`} />{label}</div>
+    <div role="group" aria-labelledby={id} className={`rounded-2xl p-2.5 ring-1 ${t.card}`}>
+      <div id={id} className={`mb-1.5 flex items-center gap-2 text-[15px] font-bold leading-snug ${t.title}`}><span className={`h-5 w-1.5 shrink-0 rounded-full ${t.bar}`} />{label}</div>
       <div className="flex flex-wrap gap-2">
         {opts.map(([k, tx, ot]) => { const o = TONES[ot || tone] || t; return (
           <button type="button" key={String(k)} onClick={() => onChange(value === k ? '' : k)} aria-pressed={value === k}
-            className={`min-h-12 flex-1 rounded-xl border-2 px-3 text-base font-semibold transition active:scale-[.97] ${value === k ? o.on : o.off}`}>{tx}</button>
+            className={`min-h-11 flex-1 rounded-xl border-2 px-2.5 text-sm font-semibold transition active:scale-[.97] ${value === k ? o.on : o.off}`}>{tx}</button>
         ); })}
       </div>
     </div>
@@ -50,7 +50,7 @@ function Seg({ label, value, onChange, opts, id, tone = 'sky' }) {
 }
 const Toggle = ({ id, label, v, set }) => (
   <button type="button" id={id} aria-pressed={!!v} onClick={() => set(!v)}
-    className={`flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 text-left text-sm transition ${v ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-700'}`}>
+    className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl border-2 px-2.5 text-left text-sm transition ${v ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-700'}`}>
     <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 ${v ? 'border-amber-500 bg-amber-500 text-white' : 'border-slate-300'}`}>{v && <Check className="h-4 w-4" />}</span>{label}
   </button>
 );
@@ -113,8 +113,8 @@ export default function ScreenWizard({ init, villages, existing, onClose, onSave
 
   const adv = adviceFor(ov, f);
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-50" role="dialog" aria-modal="true" aria-label="คัดกรอง NCD">
-      <header className={`bg-gradient-to-r px-4 pb-3 pt-3 text-white shadow transition-colors ${f.sex === 'M' ? 'from-blue-700 to-sky-500' : f.sex === 'F' ? 'from-pink-600 to-rose-500' : 'from-rose-600 to-red-500'}`}>
+    <div className="fixed inset-x-0 top-0 z-50 flex h-[100dvh] flex-col bg-slate-50" style={{ height: '100dvh' }} role="dialog" aria-modal="true" aria-label="คัดกรอง NCD">
+      <header className={`shrink-0 bg-gradient-to-r px-4 pb-2.5 pt-2.5 text-white shadow transition-colors ${f.sex === 'M' ? 'from-blue-700 to-sky-500' : f.sex === 'F' ? 'from-pink-600 to-rose-500' : 'from-rose-600 to-red-500'}`}>
         <div className="mx-auto flex max-w-xl items-center gap-2">
           <div className="min-w-0 flex-1"><div className="text-xs opacity-90">{title} · ขั้น {step + 1}/{STEPS.length}</div><div className="truncate text-lg font-bold">{STEPS[step]}{f.name && step > 0 ? ` · ${f.name}` : ''}</div></div>
           <button type="button" onClick={onClose} aria-label="ปิด" className="rounded-full p-2 hover:bg-white/20"><X className="h-6 w-6" /></button>
@@ -122,8 +122,8 @@ export default function ScreenWizard({ init, villages, existing, onClose, onSave
         <div className="mx-auto mt-2 flex max-w-xl gap-1.5" aria-hidden="true">{STEPS.map((t, i) => <div key={t} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-white' : 'bg-white/30'}`} />)}</div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto max-w-xl space-y-4">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+        <div className="mx-auto max-w-xl space-y-3 pb-4">
           {step === 0 && (<>
             <div><label htmlFor="ncd-name" className="mb-1 block text-sm font-medium">ชื่อ-สกุล</label><input id="ncd-name" className="input !h-14 !text-lg" value={f.name} onChange={(e) => s('name')(e.target.value)} autoComplete="off" /></div>
             {lockedMask ? <div><div className="mb-1 text-sm font-medium">เลขบัตรประชาชน</div><div className="rounded-xl bg-slate-100 p-3 font-mono text-sm text-slate-600">{lockedMask} <span className="text-xs">(ดึงจากทะเบียน ไม่ต้องกรอก)</span></div></div> : <div><label htmlFor="ncd-cid" className="mb-1 block text-sm font-medium">เลขบัตรประชาชน 13 หลัก</label><input id="ncd-cid" inputMode="numeric" maxLength={13} className="input !h-14 !text-lg tabular-nums" value={f.cid} onChange={(e) => s('cid')(e.target.value.replace(/\D/g, ''))} />
@@ -209,7 +209,7 @@ export default function ScreenWizard({ init, villages, existing, onClose, onSave
         </div>
       </main>
 
-      <footer className="border-t bg-white px-4 py-3" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}>
+      <footer className="shrink-0 border-t bg-white px-3 py-2.5" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}>
         <div className="mx-auto flex max-w-xl gap-3">
           <button type="button" className="btn btn-outline !h-12" onClick={() => { setErr(''); step ? setStep(step - 1) : onClose(); }}>{step ? <><ArrowLeft className="h-4 w-4" /> ย้อนกลับ</> : 'ยกเลิก'}</button>
           {step < STEPS.length - 1
