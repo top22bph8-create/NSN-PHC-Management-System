@@ -2,13 +2,13 @@
 // บันทึกในคอลเลกชัน ncdScreenings (program='iron') → เจ้าหน้าที่ "ส่งเข้าคิว" → เครื่อง JHCIS รัน iron-writeback เขียนเป็นวิสิตใหม่ (ปิดสิทธิเองใน JHCIS)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
-import { BadgeCheck, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, Plus, Printer, QrCode, RefreshCw, Trash2 } from 'lucide-react';
+import { BadgeCheck, ClipboardList, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, KeyRound, MapPinned, Plus, Printer, QrCode, RefreshCw, Trash2, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { writeAudit } from '../lib/audit';
 import { todayStr, fmtDate } from '../lib/thai';
-import { ageFromBirth, calcBmi, validCid } from '../lib/ncdScreen';
+import { ageFromBirth, calcBmi, deriveRow, validCid } from '../lib/ncdScreen';
 import { PageHeader } from '../components/Logo';
 import { exportXlsx } from '../lib/exportFile';
 import { getNcdPublic, ironTargetStatus, ironVillageUrl, villageKey } from '../lib/ncdPublic';
@@ -17,10 +17,16 @@ import { Badge, ConfirmDialog, EmptyState, Modal, Spinner } from '../components/
 import { useVillages } from '../modules/outbreak/outbreakRefs';
 import IronFields, { Field } from './iron/IronFields';
 import PrintForms, { printOne } from './ncd/PrintForms';
+import AuthenQueue from './ncd/AuthenQueue';
+import AsmDaily from './ncd/AsmDaily';
+import VillageReport from './ncd/VillageReport';
+import { DailyReport } from './ncd/ScreenList';
+import { JhcisModal } from './ncd/NcdTools';
+import { WatchStarter } from '../components/SyncNowButton';
 import { searchPeople } from '../lib/personSearch';
 import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener } from '../lib/jhcisStaff';
 
-const EMPTY = () => ({ cid: '', name: '', birthDate: '', villageNo: '', houseNo: '', screenDate: todayStr(), screenPlace: 'community', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false,
+const EMPTY = () => ({ phone: '', cid: '', name: '', birthDate: '', villageNo: '', houseNo: '', screenDate: todayStr(), screenPlace: 'community', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false,
   smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
 const ST = { pending: ['รอส่งเข้าคิว', 'bg-slate-100 text-slate-700'], queued: ['อยู่ในคิว JHCIS', 'bg-sky-100 text-sky-800'], done: ['บันทึกใน JHCIS แล้ว', 'bg-emerald-100 text-emerald-800'], error: ['มีข้อผิดพลาด', 'bg-red-100 text-red-800'] };
 
@@ -42,7 +48,8 @@ function IronForm({ villages, init, onClose, onSaved }) {
     setBusy(true); setErr('');
     try {
       const data = { ...f, cid, name: f.name.trim(), sex: 'F', age, ageGroup: age <= 34 ? '15-34' : '35-59', bmi, program: 'iron', ferrousQty: Number(f.ferrousQty), folicQty: Number(f.folicQty),
-        jhcis: 'pending', screenedBy: profile?.name || profile?.email || '', createdAt: serverTimestamp() };
+        jhcis: 'pending', screenedBy: profile?.name || profile?.email || '', createdAt: serverTimestamp(),
+        phone: String(f.phone || '').replace(/\D/g, ''), authen: { status: 'requested', auto: true, phone: String(f.phone || '').replace(/\D/g, ''), requestedBy: profile?.name || profile?.email || '', requestedAt: serverTimestamp() } };
       const r = await addDoc(collection(db, 'ncdScreenings'), data);
       await writeAudit({ action: 'create', module: 'iron-program', docId: r.id, label: data.name });
       onSaved();
@@ -190,10 +197,17 @@ function RecordTab({ st, load, villages, v, setV, onPick, onManual }) {
   );
 }
 
+
+// ปุ่ม/กลุ่มปุ่มแถบเครื่องมือ (มีเลขลำดับกำกับ เหมือนหน้าคัดกรอง NCD)
+const TB = ({ n, cls, onClick, children }) => <button type="button" onClick={onClick} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br ${cls} px-4 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-slate-800 shadow ring-1 ring-black/10">{n}</span>{children}</button>;
+const Grp = ({ title, c, children }) => <div className={`rounded-2xl bg-white p-2.5 shadow-sm ring-1 ${c[0]}`}><div className={`mb-2 flex items-center gap-2 text-sm font-extrabold ${c[1]}`}><span className={`h-4 w-1.5 rounded-full ${c[2]}`} />{title}</div><div className="flex flex-wrap items-center gap-2">{children}</div></div>;
+
 export default function IronProgram() {
   const villages = useVillages(); const { st, err, busy, load } = useStatus();
-  const [rows, setRows] = useState(null); const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [qbusy, setQbusy] = useState(false); const [msg, setMsg] = useState(''); const [tab, setTab] = useState('overview'); const [v, setV] = useState('');
-  useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.program === 'iron').sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)))), () => setRows([])), []);
+  const [rows, setRows] = useState(null); const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [qbusy, setQbusy] = useState(false); const [msg, setMsg] = useState(''); const [tab, setTab] = useState('overview'); const [v, setV] = useState(''); const [m, setM] = useState('');
+  const [repDate, setRepDate] = useState(todayStr());
+  const authenWait = (rows || []).filter((r) => r.authen?.status === 'requested').length; const asmWait = (rows || []).filter((r) => r.source === 'asm' && r.review !== 'approved' && r.jhcis === 'pending').length;
+  useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => deriveRow({ id: d.id, ...d.data() })).filter((r) => r.program === 'iron').sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)))), () => setRows([])), []);
   const list = useMemo(() => { const t = q.trim(); if (!t) return rows || []; if (/^\d/.test(t)) return (rows || []).filter((r) => String(r.cid || '').includes(t.replace(/\D/g, ''))); return searchPeople(rows || [], t, (r) => r.name, 200); }, [rows, q]);
   // รายการของ อสม. ต้องให้เจ้าหน้าที่ "ตรวจแล้ว" ก่อนจึงเข้าคิวได้ · 2Q ผิดปกติไม่เข้าคิว (ลง JHCIS เอง)
   const sendable = (r) => r.jhcis === 'pending' && !(r.q2a || r.q2b || r.q3) && (r.source !== 'asm' || r.review === 'approved');
@@ -214,6 +228,28 @@ export default function IronProgram() {
   return (
     <div className="space-y-4">
       <PageHeader icon={Heart} emoji="🌸" tone="from-rose-500 via-pink-500 to-orange-400" title="โครงการ “สาวไทยแก้มแดง”" subtitle="ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง” 🩷 · หญิงอายุ 13–45 ปี · ยาเสริมธาตุเหล็ก + โฟลิก · คัดกรอง NCD" />
+      <div className="space-y-2">
+        <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑨ (แต่ละกลุ่มจัดตามหน้าที่)</p>
+        <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-4">
+          <Grp title="เตรียมก่อนเริ่มงาน" c={['ring-sky-200', 'text-sky-800', 'bg-sky-500']}>
+            <WatchStarter num="①" className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
+            <TB n="②" cls="from-pink-500 to-rose-500 text-white" onClick={() => setM('qr')}><QrCode className="h-5 w-5" /> ลิงก์ / QR อสม.</TB>
+            <TB n="③" cls="bg-white !text-slate-700 ring-1 ring-slate-200" onClick={() => setM('print')}><Printer className="h-4 w-4" /> พิมพ์แบบคัดกรอง อสม.</TB>
+          </Grp>
+          <Grp title="บันทึกผลคัดกรอง" c={['ring-orange-200', 'text-orange-800', 'bg-orange-500']}>
+            <TB n="④" cls="from-amber-400 to-orange-500 text-white" onClick={() => setForm({})}><Plus className="h-5 w-5" /> บันทึกรายใหม่</TB>
+            <TB n="⑤" cls="from-teal-500 to-emerald-600 text-white" onClick={() => setM('asm')}><Users className="h-5 w-5" /> รายชื่อ อสม. ประจำวัน{asmWait ? ` (${asmWait})` : ''}</TB>
+          </Grp>
+          <Grp title="หลังคัดกรอง → ส่งเข้า JHCIS" c={['ring-violet-200', 'text-violet-800', 'bg-violet-500']}>
+            <TB n="⑥" cls="from-sky-500 to-blue-600 text-white" onClick={() => setM('authen')}><KeyRound className="h-5 w-5" /> คิวเปิดสิทธิ์ Authen{authenWait ? ` (${authenWait})` : ''}</TB>
+            <TB n="⑦" cls="from-violet-500 to-purple-600 text-white" onClick={() => setM('jhcis')}><DatabaseZap className="h-5 w-5" /> นำเข้า JHCIS</TB>
+          </Grp>
+          <Grp title="รายงาน" c={['ring-emerald-200', 'text-emerald-800', 'bg-emerald-500']}>
+            <TB n="⑧" cls="from-emerald-400 to-teal-500 text-white" onClick={() => setM('daily')}><FileSpreadsheet className="h-5 w-5" /> รายงานประจำวัน</TB>
+            <TB n="⑨" cls="from-teal-500 to-cyan-600 text-white" onClick={() => setM('village')}><MapPinned className="h-5 w-5" /> รายงานแยกหมู่บ้าน (ปกติ/เสี่ยง) + Excel</TB>
+          </Grp>
+        </div>
+      </div>
       <div role="tablist" className="flex flex-wrap gap-2">
         {TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition ${tab === k ? 'bg-gradient-to-r from-rose-500 to-pink-500 text-white' : 'bg-white text-slate-700 ring-1 ring-rose-100 hover:bg-rose-50'}`}>{t}</button>)}
       </div>
@@ -241,6 +277,13 @@ export default function IronProgram() {
               {r.jhcis !== 'done' && <button className="text-red-600" aria-label="ลบ" onClick={() => setDel(r)}><Trash2 className="h-4 w-4" /></button>}
             </div>); })}</div>)}
       </>)}
+      {m === 'qr' && <QrModal villages={villages} onClose={() => setM('')} />}
+      {m === 'print' && <PrintForms only={['iron']} records={rows || []} onClose={() => setM('')} />}
+      {m === 'asm' && <AsmDaily rows={rows || []} onClose={() => setM('')} />}
+      {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
+      {m === 'jhcis' && <JhcisModal rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
+      {m === 'daily' && <DailyReport rows={rows || []} villages={villages} date={repDate} setDate={setRepDate} label="โครงการสาวไทยแก้มแดง" onClose={() => setM('')} />}
+      {m === 'village' && <VillageReport rows={rows || []} villages={villages} label="โครงการสาวไทยแก้มแดง" onClose={() => setM('')} />}
       {form && <IronForm villages={villages} init={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
       {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'iron-program', label: del.name }); setDel(null); load(v); }} />}
     </div>

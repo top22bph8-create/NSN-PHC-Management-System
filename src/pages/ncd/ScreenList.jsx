@@ -70,7 +70,7 @@ function Group({ icon: Ic, title, sub, c, open, onToggle, children, tone = 'from
 }
 
 // รายงานประจำวัน: เลือกวันที่ → สรุปจำนวน แยกหมู่ บัญชีรายชื่อ พิมพ์/คัดลอกได้
-function DailyReport({ rows, villages, date, setDate, onClose }) {
+export function DailyReport({ rows, villages, date, setDate, onClose, label = 'คัดกรอง NCD' }) {
   const day = useMemo(() => rows.filter((r) => r.screenDate === date).sort((a, b) => Number(a.villageNo || 0) - Number(b.villageNo || 0) || String(a.name).localeCompare(String(b.name), 'th')), [rows, date]);
   const c = count(day);
   const vil = useMemo(() => { const m = {}; day.forEach((r) => { const k = String(r.villageNo || '-'); (m[k] ||= []).push(r); }); return Object.entries(m).sort((a, b) => Number(a[0]) - Number(b[0])); }, [day]);
@@ -78,13 +78,13 @@ function DailyReport({ rows, villages, date, setDate, onClose }) {
   const age = { '15-34': 0, '35-59': 0, '60+': 0 }; day.forEach((r) => { if (age[r.ageGroup] != null) age[r.ageGroup] += 1; });
   const authen = { opened: day.filter((r) => r.authen?.status === 'opened').length, requested: day.filter((r) => r.authen?.status === 'requested').length };
   const jh = { done: day.filter((r) => r.jhcis === 'done').length, wait: day.filter((r) => r.jhcis !== 'done').length };
-  const text = () => `รายงานการคัดกรอง NCD ประจำวันที่ ${fmtDate(date)}\nรวม ${c.total} ราย (ปกติ ${c.normal} · กลุ่มเสี่ยง ${c.risk} · สงสัย/ส่งต่อ ${c.suspect})\n` + vil.map(([no, l]) => `\nหมู่ ${no} ${vname(no)} (${l.length} ราย)\n` + l.map((r, i) => `${i + 1}. ${r.name} ${r.age} ปี ${OVL[r.overall]} ความดัน ${r.bpSys}/${r.bpDia}${r.glucose ? ` น้ำตาล ${r.glucose}` : ''}`).join('\n')).join('\n');
+  const text = () => `รายงาน${label} ประจำวันที่ ${fmtDate(date)}\nรวม ${c.total} ราย (ปกติ ${c.normal} · กลุ่มเสี่ยง ${c.risk} · สงสัย/ส่งต่อ ${c.suspect})\n` + vil.map(([no, l]) => `\nหมู่ ${no} ${vname(no)} (${l.length} ราย)\n` + l.map((r, i) => `${i + 1}. ${r.name} ${r.age} ปี ${OVL[r.overall]} ความดัน ${r.bpSys}/${r.bpDia}${r.glucose ? ` น้ำตาล ${r.glucose}` : ''}`).join('\n')).join('\n');
   const [msg, setMsg] = useState('');
   const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('คัดลอกรายงานแล้ว'); } catch { setMsg('คัดลอกไม่ได้'); } };
   const print = () => {
     const w = window.open('', '_blank'); if (!w) { setMsg('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป'); return; }
     const body = vil.map(([no, l]) => `<h3>หมู่ ${esc(no)} ${esc(vname(no))} (${l.length} ราย)</h3><table><tr><th>ที่</th><th>ชื่อ-สกุล</th><th>อายุ</th><th>ความดัน</th><th>น้ำตาล</th><th>BMI</th><th>ผล</th><th>Authen</th><th>JHCIS</th></tr>${l.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.age)}</td><td>${esc(r.bpSys)}/${esc(r.bpDia)}</td><td>${esc(r.glucose || '-')}</td><td>${esc(r.bmi || '-')}</td><td>${esc(OVL[r.overall])}</td><td>${esc(authenTxt(r))}</td><td>${esc(jhTxt(r))}</td></tr>`).join('')}</table>`).join('');
-    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>รายงานคัดกรองประจำวัน</title><style>body{font-family:'TH Sarabun New','Noto Sans Thai',sans-serif;margin:24px;font-size:15px}h1{font-size:20px;margin:0}h3{margin:16px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 6px;text-align:left}th{background:#eee}.s{margin:6px 0}</style></head><body><h1>รายงานการคัดกรองกลุ่มเสี่ยง NCD ประจำวัน</h1><div class="s">รพ.สต.บ้านหนองสนม · วันที่ ${esc(fmtDate(date))} · รวม ${c.total} ราย (ปกติ ${c.normal} · กลุ่มเสี่ยง ${c.risk} · สงสัย/ส่งต่อ ${c.suspect})</div><div class="s">อายุ 15–34 ปี ${age['15-34']} · 35–59 ปี ${age['35-59']} · 60 ปีขึ้นไป ${age['60+']} · เปิดสิทธิ์แล้ว ${authen.opened} · นำเข้า JHCIS แล้ว ${jh.done}</div>${body}<script>window.onload=()=>window.print()</script></body></html>`);
+    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>รายงานคัดกรองประจำวัน</title><style>body{font-family:'TH Sarabun New','Noto Sans Thai',sans-serif;margin:24px;font-size:15px}h1{font-size:20px;margin:0}h3{margin:16px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 6px;text-align:left}th{background:#eee}.s{margin:6px 0}</style></head><body><h1>รายงาน${esc(label)} ประจำวัน</h1><div class="s">รพ.สต.บ้านหนองสนม · วันที่ ${esc(fmtDate(date))} · รวม ${c.total} ราย (ปกติ ${c.normal} · กลุ่มเสี่ยง ${c.risk} · สงสัย/ส่งต่อ ${c.suspect})</div><div class="s">อายุ 15–34 ปี ${age['15-34']} · 35–59 ปี ${age['35-59']} · 60 ปีขึ้นไป ${age['60+']} · เปิดสิทธิ์แล้ว ${authen.opened} · นำเข้า JHCIS แล้ว ${jh.done}</div>${body}<script>window.onload=()=>window.print()</script></body></html>`);
     w.document.close();
   };
   return (

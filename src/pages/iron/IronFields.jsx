@@ -2,12 +2,15 @@
 export const Field = ({ label, children, hint }) => <label className="block text-sm"><span className="mb-1 block font-medium text-slate-700">{label}</span>{children}{hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}</label>;
 export const Check = ({ label, checked, onChange }) => <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
 
-export const IRON_EMPTY = () => ({ weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false, smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
+export const IRON_EMPTY = () => ({ phone: '', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false, smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
 
 export default function IronFields({ f, set, showDrugs = true, bmi }) {
   const abnormal2q = f.q2a || f.q2b || f.q3; const inp = 'input w-full';
   return (
     <>
+        <fieldset className="rounded-xl border p-3"><legend className="px-1 text-sm font-semibold">ติดต่อ / เปิดสิทธิ์ Authen</legend>
+          <Field label="เบอร์โทรผู้รับบริการ/ญาติ" hint="ใช้ตอนเปิดสิทธิ์ Authen อัตโนมัติผ่าน QM smart (ถ้าไม่กรอก ระบบจะข้ามการเปิดสิทธิ์รายนี้)"><input className={inp} inputMode="tel" value={f.phone || ''} onChange={(e) => set('phone', e.target.value.replace(/[^0-9-]/g, ''))} /></Field>
+        </fieldset>
         <fieldset className="rounded-xl border p-3"><legend className="px-1 text-sm font-semibold">วัดร่างกาย</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field label="น้ำหนัก (กก.) *"><input className={inp} inputMode="decimal" value={f.weight} onChange={(e) => set('weight', e.target.value)} /></Field>

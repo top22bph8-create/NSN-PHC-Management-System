@@ -22,7 +22,7 @@ export function reasonsOf(r) {
   return out;
 }
 
-export default function VillageReport({ rows, villages, onClose }) {
+export default function VillageReport({ rows, villages, onClose, label = 'คัดกรอง NCD' }) {
   const [tab, setTab] = useState('all'); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [msg, setMsg] = useState(''); const [xbusy, setXbusy] = useState(false);
   const vname = (no) => (villages || []).find((v) => String(v.no) === String(no))?.name || '';
   const data = useMemo(() => rows.filter((r) => (!from || r.screenDate >= from) && (!to || r.screenDate <= to)), [rows, from, to]);
@@ -39,7 +39,7 @@ export default function VillageReport({ rows, villages, onClose }) {
   const rng = from || to ? ` ช่วงวันที่ ${from ? fmtDate(from) : 'เริ่มต้น'} – ${to ? fmtDate(to) : 'ปัจจุบัน'}` : ' ทั้งปีงบประมาณ';
   const alertTxt = alert ? `แจ้งเตือน: พบกลุ่มเสี่ยง ${tot.risk} ราย และสงสัย/ส่งต่อ ${tot.suspect} ราย — ควรติดตาม/นัดตรวจซ้ำ (${alertVil})` : '';
 
-  const text = () => `รายงานผลการคัดกรอง NCD แยกรายหมู่บ้าน${rng}\nรวม ${all} ราย: ปกติ ${tot.normal} · กลุ่มเสี่ยง ${tot.risk} · สงสัย/ส่งต่อ ${tot.suspect}\n${alertTxt}\n` + byVil.map(([no, g]) => `\n== หมู่ ${no} ${vname(no)} ==\n` + ['normal', 'risk', 'suspect'].filter(show).map((k) => `${LBL[k]} (${g[k].length})\n` + (g[k].map((r, i) => `  ${i + 1}. ${r.name} ${r.age} ปี${k !== 'normal' ? ` — ${reasonsOf(r).join('; ') || '-'}` : ''}`).join('\n') || '  -')).join('\n')).join('\n');
+  const text = () => `รายงานผล${label} แยกรายหมู่บ้าน${rng}\nรวม ${all} ราย: ปกติ ${tot.normal} · กลุ่มเสี่ยง ${tot.risk} · สงสัย/ส่งต่อ ${tot.suspect}\n${alertTxt}\n` + byVil.map(([no, g]) => `\n== หมู่ ${no} ${vname(no)} ==\n` + ['normal', 'risk', 'suspect'].filter(show).map((k) => `${LBL[k]} (${g[k].length})\n` + (g[k].map((r, i) => `  ${i + 1}. ${r.name} ${r.age} ปี${k !== 'normal' ? ` — ${reasonsOf(r).join('; ') || '-'}` : ''}`).join('\n') || '  -')).join('\n')).join('\n');
   const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('คัดลอกรายงานแล้ว'); } catch { setMsg('คัดลอกไม่ได้'); } };
 
   // ส่งออก Excel: เลขบัตร 13 หลัก บ้านเลขที่ PID/HN และ "แจ้งการเสี่ยง" เป็นคอลัมน์ท้ายสุด
@@ -58,7 +58,7 @@ export default function VillageReport({ rows, villages, onClose }) {
       add('ทั้งหมด', sorted.map(mk));
       add('กลุ่มเสี่ยง-สงสัย', sorted.filter((r) => r.overall !== 'normal').map(mk));
       byVil.forEach(([no]) => add(`ม.${no} ${vname(no)}`, sorted.filter((r) => String(r.villageNo || '-') === no).map(mk)));
-      XLSX.writeFile(wb, `ncd-screening-report-by-village-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      XLSX.writeFile(wb, `${label.includes('แก้มแดง') ? 'iron' : 'ncd'}-screening-report-by-village-${new Date().toISOString().slice(0, 10)}.xlsx`);
       setMsg(`ส่งออก Excel แล้ว (${all} ราย)${pidFail ? ` · ดึง PID ไม่ได้ ${pidFail} หมู่ ช่อง PID/HN อาจว่าง` : ''}`);
     } catch (e) { setMsg(`ส่งออก Excel ไม่สำเร็จ: ${e.message || e}`); } finally { setXbusy(false); }
   };
@@ -66,7 +66,7 @@ export default function VillageReport({ rows, villages, onClose }) {
     const w = window.open('', '_blank'); if (!w) { setMsg('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป'); return; }
     const sum = `<table><tr><th>หมู่</th><th>รวม</th><th>ปกติ</th><th>กลุ่มเสี่ยง</th><th>สงสัย/ส่งต่อ</th></tr>${byVil.map(([no, g]) => `<tr><td>หมู่ ${esc(no)} ${esc(vname(no))}</td><td>${g.normal.length + g.risk.length + g.suspect.length}</td><td>${g.normal.length}</td><td>${g.risk.length}</td><td>${g.suspect.length}</td></tr>`).join('')}<tr><th>รวม</th><th>${all}</th><th>${tot.normal}</th><th>${tot.risk}</th><th>${tot.suspect}</th></tr></table>`;
     const body = byVil.map(([no, g]) => `<h3>หมู่ ${esc(no)} ${esc(vname(no))}</h3>` + ['normal', 'risk', 'suspect'].filter(show).map((k) => `<h4 class="${k}">${LBL[k]} (${g[k].length} ราย)</h4>` + (g[k].length ? `<table><tr><th>ที่</th><th>ชื่อ-สกุล</th><th>อายุ</th>${k === 'normal' ? '' : '<th>เสี่ยงจาก</th>'}</tr>${g[k].map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.age)}</td>${k === 'normal' ? '' : `<td>${esc(reasonsOf(r).join('; ') || '-')}</td>`}</tr>`).join('')}</table>` : '<div class="n">ไม่มี</div>')).join('')).join('');
-    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>รายงานผลคัดกรองแยกหมู่บ้าน</title><style>body{font-family:'TH Sarabun New','Noto Sans Thai',sans-serif;margin:24px;font-size:15px}h1{font-size:20px;margin:0 0 4px}h3{margin:16px 0 2px;border-bottom:2px solid #333}h4{margin:8px 0 2px}.risk{color:#a16207}.suspect{color:#b91c1c}.normal{color:#047857}table{border-collapse:collapse;width:100%;margin-bottom:4px}th,td{border:1px solid #555;padding:3px 6px;text-align:left}th{background:#eee}.n{color:#777;font-size:13px}.al{border:2px solid #b91c1c;background:#fee2e2;padding:6px 10px;margin:8px 0;font-weight:bold}</style></head><body><h1>รายงานผลการคัดกรองกลุ่มเสี่ยง NCD แยกรายหมู่บ้าน</h1><div>รพ.สต.บ้านหนองสนม ·${esc(rng)} · รวม ${all} ราย</div>${alert ? `<div class="al">⚠ ${esc(alertTxt)}</div>` : ''}${sum}${body}<script>window.onload=()=>window.print()</script></body></html>`);
+    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>รายงานผลคัดกรองแยกหมู่บ้าน</title><style>body{font-family:'TH Sarabun New','Noto Sans Thai',sans-serif;margin:24px;font-size:15px}h1{font-size:20px;margin:0 0 4px}h3{margin:16px 0 2px;border-bottom:2px solid #333}h4{margin:8px 0 2px}.risk{color:#a16207}.suspect{color:#b91c1c}.normal{color:#047857}table{border-collapse:collapse;width:100%;margin-bottom:4px}th,td{border:1px solid #555;padding:3px 6px;text-align:left}th{background:#eee}.n{color:#777;font-size:13px}.al{border:2px solid #b91c1c;background:#fee2e2;padding:6px 10px;margin:8px 0;font-weight:bold}</style></head><body><h1>รายงานผล${esc(label)} แยกรายหมู่บ้าน</h1><div>รพ.สต.บ้านหนองสนม ·${esc(rng)} · รวม ${all} ราย</div>${alert ? `<div class="al">⚠ ${esc(alertTxt)}</div>` : ''}${sum}${body}<script>window.onload=()=>window.print()</script></body></html>`);
     w.document.close();
   };
 
