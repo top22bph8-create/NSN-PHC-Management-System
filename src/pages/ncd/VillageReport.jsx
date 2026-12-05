@@ -1,9 +1,10 @@
 // รายงานผลคัดกรองแยกรายหมู่บ้าน: ปกติ / กลุ่มเสี่ยง / สงสัย-ส่งต่อ พร้อมเหตุผลที่เสี่ยง และแจ้งเตือนเมื่อพบกลุ่มเสี่ยง
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Copy, MapPinned, Printer } from 'lucide-react';
+import { AlertTriangle, Copy, FileSpreadsheet, Loader2, MapPinned, Printer } from 'lucide-react';
 import { fmtDate } from '../../lib/thai';
 import { Modal } from '../../components/ui';
 import { classifyBp, classifyGlucose } from '../../lib/ncdScreen';
+import { ncdTargetStatus } from '../../lib/ncdPublic';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LBL = { normal: 'ปกติ', risk: 'กลุ่มเสี่ยง', suspect: 'สงสัย/ส่งต่อ' };
@@ -22,7 +23,7 @@ export function reasonsOf(r) {
 }
 
 export default function VillageReport({ rows, villages, onClose }) {
-  const [tab, setTab] = useState('all'); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [msg, setMsg] = useState('');
+  const [tab, setTab] = useState('all'); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [msg, setMsg] = useState(''); const [xbusy, setXbusy] = useState(false);
   const vname = (no) => (villages || []).find((v) => String(v.no) === String(no))?.name || '';
   const data = useMemo(() => rows.filter((r) => (!from || r.screenDate >= from) && (!to || r.screenDate <= to)), [rows, from, to]);
   const byVil = useMemo(() => {
@@ -40,6 +41,27 @@ export default function VillageReport({ rows, villages, onClose }) {
 
   const text = () => `รายงานผลการคัดกรอง NCD แยกรายหมู่บ้าน${rng}\nรวม ${all} ราย: ปกติ ${tot.normal} · กลุ่มเสี่ยง ${tot.risk} · สงสัย/ส่งต่อ ${tot.suspect}\n${alertTxt}\n` + byVil.map(([no, g]) => `\n== หมู่ ${no} ${vname(no)} ==\n` + ['normal', 'risk', 'suspect'].filter(show).map((k) => `${LBL[k]} (${g[k].length})\n` + (g[k].map((r, i) => `  ${i + 1}. ${r.name} ${r.age} ปี${k !== 'normal' ? ` — ${reasonsOf(r).join('; ') || '-'}` : ''}`).join('\n') || '  -')).join('\n')).join('\n');
   const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('คัดลอกรายงานแล้ว'); } catch { setMsg('คัดลอกไม่ได้'); } };
+
+  // ส่งออก Excel: เลขบัตร 13 หลัก บ้านเลขที่ PID/HN และ "แจ้งการเสี่ยง" เป็นคอลัมน์ท้ายสุด
+  const exportExcel = async () => {
+    setXbusy(true); setMsg('กำลังดึง PID จากทะเบียน JHCIS แล้วสร้างไฟล์ Excel…');
+    try {
+      const nos = byVil.map(([no]) => no).filter((n) => n !== '-'); const pidOf = new Map(); let pidFail = 0;
+      await Promise.all(nos.map(async (v) => { try { const r = await ncdTargetStatus({ v }); (r?.people || []).forEach((p) => { if (p.cid) pidOf.set(String(p.cid), String(p.id)); }); } catch { pidFail += 1; } }));
+      const ORD = { normal: 0, risk: 1, suspect: 2 };
+      const mk = (r, i) => { const rs = reasonsOf(r); const pid = pidOf.get(String(r.cid)) || '';
+        return { ที่: i + 1, หมู่: r.villageNo || '', ชื่อบ้าน: vname(r.villageNo), 'ชื่อ-สกุล': r.name, 'เลขบัตรประชาชน 13 หลัก': String(r.cid || ''), บ้านเลขที่: r.houseNo || '', PID: pid, HN: pid, เพศ: r.sex === 'M' ? 'ชาย' : 'หญิง', อายุ: r.age, วันที่คัดกรอง: r.screenDate, ความดัน: r.bpSys ? `${r.bpSys}/${r.bpDia}` : '', น้ำตาล: r.glucose ?? '', BMI: r.bmi ?? '', รอบเอว: r.waist ?? '', ผลคัดกรอง: LBL[r.overall] || '', 'แจ้งการเสี่ยง (เสี่ยงจาก)': r.overall === 'normal' ? '' : `${r.overall === 'suspect' ? '⚠ สงสัย/ส่งต่อ' : '⚠ กลุ่มเสี่ยง'}: ${rs.join('; ') || 'ไม่ระบุ'}` }; };
+      const sorted = [...data].sort((a, b) => Number(a.villageNo || 999) - Number(b.villageNo || 999) || (ORD[a.overall] ?? 0) - (ORD[b.overall] ?? 0) || String(a.name).localeCompare(String(b.name), 'th'));
+      const XLSX = await import('xlsx'); const wb = XLSX.utils.book_new();
+      const add = (name, rowsx) => { const ws = XLSX.utils.json_to_sheet(rowsx.length ? rowsx : [{ ข้อมูล: 'ไม่มีรายการ' }]); ws['!cols'] = Object.keys(rowsx[0] || { x: 1 }).map((k) => ({ wch: k.startsWith('แจ้ง') ? 60 : k === 'ชื่อ-สกุล' ? 26 : k.startsWith('เลขบัตร') ? 18 : 12 })); XLSX.utils.book_append_sheet(wb, ws, String(name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)); };
+      add('สรุปรายหมู่บ้าน', [...byVil.map(([no, g]) => ({ หมู่: no, ชื่อบ้าน: vname(no), รวม: g.normal.length + g.risk.length + g.suspect.length, ปกติ: g.normal.length, กลุ่มเสี่ยง: g.risk.length, 'สงสัย/ส่งต่อ': g.suspect.length })), { หมู่: 'รวม', ชื่อบ้าน: '', รวม: all, ปกติ: tot.normal, กลุ่มเสี่ยง: tot.risk, 'สงสัย/ส่งต่อ': tot.suspect }]);
+      add('ทั้งหมด', sorted.map(mk));
+      add('กลุ่มเสี่ยง-สงสัย', sorted.filter((r) => r.overall !== 'normal').map(mk));
+      byVil.forEach(([no]) => add(`ม.${no} ${vname(no)}`, sorted.filter((r) => String(r.villageNo || '-') === no).map(mk)));
+      XLSX.writeFile(wb, `ncd-screening-report-by-village-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      setMsg(`ส่งออก Excel แล้ว (${all} ราย)${pidFail ? ` · ดึง PID ไม่ได้ ${pidFail} หมู่ ช่อง PID/HN อาจว่าง` : ''}`);
+    } catch (e) { setMsg(`ส่งออก Excel ไม่สำเร็จ: ${e.message || e}`); } finally { setXbusy(false); }
+  };
   const print = () => {
     const w = window.open('', '_blank'); if (!w) { setMsg('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป'); return; }
     const sum = `<table><tr><th>หมู่</th><th>รวม</th><th>ปกติ</th><th>กลุ่มเสี่ยง</th><th>สงสัย/ส่งต่อ</th></tr>${byVil.map(([no, g]) => `<tr><td>หมู่ ${esc(no)} ${esc(vname(no))}</td><td>${g.normal.length + g.risk.length + g.suspect.length}</td><td>${g.normal.length}</td><td>${g.risk.length}</td><td>${g.suspect.length}</td></tr>`).join('')}<tr><th>รวม</th><th>${all}</th><th>${tot.normal}</th><th>${tot.risk}</th><th>${tot.suspect}</th></tr></table>`;
@@ -61,6 +83,7 @@ export default function VillageReport({ rows, villages, onClose }) {
           {(from || to) && <button type="button" className="btn btn-outline !py-1 text-xs" onClick={() => { setFrom(''); setTo(''); }}>ทั้งปีงบ</button>}
           <span className="flex-1" />
           <button type="button" disabled={!all} className="btn btn-outline !py-1.5 text-xs" onClick={copy}><Copy className="h-4 w-4" /> คัดลอก</button>
+          <button type="button" disabled={!all || xbusy} className="btn btn-outline !py-1.5 text-xs" onClick={exportExcel}>{xbusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} ส่งออก Excel</button>
           <button type="button" disabled={!all} className="btn btn-primary !py-1.5 text-xs" onClick={print}><Printer className="h-4 w-4" /> พิมพ์รายงาน</button>
         </div>
         <div role="tablist" aria-label="กลุ่มผลคัดกรอง" className="flex flex-wrap gap-1.5">{TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={`rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${tab === k ? 'bg-slate-800 text-white ring-slate-800' : 'bg-white text-slate-600 ring-slate-200'}`}>{t}</button>)}</div>
