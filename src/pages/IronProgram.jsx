@@ -22,7 +22,7 @@ import AsmDaily from './ncd/AsmDaily';
 import IronReport from './ncd/IronReport';
 import IronLabel from './ncd/IronLabel';
 import { JhcisModal } from './ncd/NcdTools';
-import { WatchStarter } from '../components/SyncNowButton';
+import { QmLoginButton, WatchStarter } from '../components/SyncNowButton';
 import { searchPeople } from '../lib/personSearch';
 import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener } from '../lib/jhcisStaff';
 
@@ -232,6 +232,7 @@ export default function IronProgram() {
         <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-4">
           <Grp title="เตรียมก่อนเริ่มงาน" c={['ring-sky-200', 'text-sky-800', 'bg-sky-500']}>
             <WatchStarter num="①" className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
+            <QmLoginButton className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
             <TB n="②" cls="from-pink-500 to-rose-500 text-white" onClick={() => setM('qr')}><QrCode className="h-5 w-5" /> ลิงก์ / QR อสม.</TB>
             <TB n="③" cls="bg-white !text-slate-700 ring-1 ring-slate-200" onClick={() => setM('print')}><Printer className="h-4 w-4" /> พิมพ์แบบคัดกรอง อสม.</TB>
           </Grp>

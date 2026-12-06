@@ -14,7 +14,7 @@ import { PageHeader } from '../components/Logo';
 import ScreenWizard from './ncd/ScreenWizard';
 import AuthenQueue from './ncd/AuthenQueue';
 import ScreenList from './ncd/ScreenList';
-import { WatchStarter } from '../components/SyncNowButton';
+import { QmLoginButton, WatchStarter } from '../components/SyncNowButton';
 import PrintForms, { printOne } from './ncd/PrintForms';
 import { ExportModal, JhcisModal, OVL, fyStartOf } from './ncd/NcdTools';
 import AsmDaily from './ncd/AsmDaily';
@@ -189,6 +189,7 @@ export default function NcdScreening() {
         <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-4">
         <div className="rounded-2xl bg-white p-2.5 shadow-sm ring-1 ring-sky-200"><div className="mb-2 flex items-center gap-2 text-sm font-extrabold text-sky-800"><span className="h-4 w-1.5 rounded-full bg-sky-500" />เตรียมก่อนเริ่มงาน</div><div className="flex flex-wrap items-center gap-2">
         <WatchStarter num="①" className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
+        <QmLoginButton className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
         {isSuper && <button type="button" onClick={() => setLinkOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-rose-700 shadow-md ring-1 ring-rose-200 transition hover:-translate-y-0.5 hover:shadow-lg"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-slate-800 shadow ring-1 ring-black/10">②</span><QrCode className="h-5 w-5" /> ลิงก์ / QR อสม.</button>}
         <button type="button" onClick={() => setPrintOpen(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-md ring-1 ring-slate-200 hover:bg-slate-50"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-slate-800 shadow ring-1 ring-black/10">③</span><Printer className="h-4 w-4" /> พิมพ์แบบคัดกรอง อสม.</button>
         </div></div>

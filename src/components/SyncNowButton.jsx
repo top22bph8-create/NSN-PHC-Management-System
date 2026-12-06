@@ -1,7 +1,7 @@
 // ปุ่ม "ประมวลผลทันที": ขอให้เครื่อง JHCIS ซิงก์ข้อมูลล่าสุดขึ้นระบบทันที (ผ่านตัวรอรับคำสั่ง node sync.mjs --watch บนเครื่อง JHCIS)
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
-import { AlertTriangle, CheckCircle2, Loader2, PlugZap, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, KeyRound, Loader2, PlugZap, RefreshCw, X } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 
@@ -148,4 +148,16 @@ export default function SyncNowButton({ kinds, className = '', label = '', befor
           : <>ประมวลผล: {kinds.map((k) => LABEL[k]).join(' + ')}</>}
       </span>
     </div>);
+}
+
+// ปุ่มเปิดหน้าล็อกอิน QM smart (qm-login.bat) บนเครื่อง JHCIS — ใช้เมื่อระบบเปิดสิทธิ์อัตโนมัติแจ้งว่าหลุดจากระบบ / ล็อกอินครั้งแรก
+export function QmLoginButton({ className = '', num = 'QM' }) {
+  const [sent, setSent] = useState(0); const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!sent) return undefined; const t = setInterval(() => setNow(Date.now()), 3000); return () => clearInterval(t); }, [sent]);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <a href="nsnqm://login" onClick={() => { setSent(Date.now()); setNow(Date.now()); }} className={`btn btn-outline ${className}`} title="เปิดหน้าล็อกอิน QM smart บนเครื่อง JHCIS (ล็อกอินเองด้วยรหัสผ่านของคุณ — ระบบไม่เห็นรหัสผ่าน)"><span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-slate-100 px-1 text-[10px] font-extrabold text-slate-800 ring-1 ring-black/10">{num}</span><KeyRound className="h-4 w-4" /> ล็อกอิน QM smart</a>
+      {sent > 0 && now - sent < 60000 && <span className="max-w-xs text-xs text-amber-800">ส่งคำสั่งแล้ว รอหน้าต่าง Chrome ของ QM เด้งขึ้นที่เครื่อง JHCIS → ล็อกอินเอง → ปิดหน้าต่างเมื่อเสร็จ. ถ้าไม่ขึ้น: รัน install-watch-link.bat ที่ C:\nsn-sync 1 ครั้ง และเปิดเว็บจากเครื่อง asus</span>}
+    </span>
+  );
 }
