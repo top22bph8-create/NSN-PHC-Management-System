@@ -186,6 +186,45 @@ export function ImportAll({ rows, compact = false }) {
 
 const sameDay = (ts) => { try { const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null; return !!d && d.toDateString() === new Date().toDateString(); } catch { return false; } };
 const fmtC = (c) => String(c || '').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5');
+const tsDate = (ts) => { try { const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null; return d && !Number.isNaN(d.getTime()) ? d : null; } catch { return null; } };
+const fmtDT = (ts) => { const d = tsDate(ts); return d ? d.toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-'; };
+// สรุปผลนำเข้า JHCIS: สำเร็จ/ไม่สำเร็จ + รายชื่อผู้ถูกนำเข้า (วันนี้ / ทั้งหมดที่เคยนำเข้า)
+function ImportSummary({ rows }) {
+  const [tab, setTab] = useState('today'); const [q, setQ] = useState(''); const [copied, setCopied] = useState('');
+  const done = useMemo(() => rows.filter((r) => r.jhcis === 'done').sort((a, b) => (tsDate(b.jhcisAt)?.getTime() || 0) - (tsDate(a.jhcisAt)?.getTime() || 0)), [rows]);
+  const today = done.filter((r) => sameDay(r.jhcisAt)); const fail = rows.filter((r) => r.jhcis === 'error');
+  const base = tab === 'today' ? today : tab === 'all' ? done : fail;
+  const list = q.trim() ? base.filter((r) => `${r.name || ''} ${r.cid || ''}`.includes(q.trim())) : base;
+  const copy = async () => {
+    const t = list.map((r, i) => `${i + 1}. ${r.name || '-'}\t${r.cid || ''}\t${r.villageNo ? `ม.${r.villageNo}` : ''}\t${r.jhcis === 'error' ? `ผิดพลาด: ${r.jhcisError || '-'}` : `${fmtDT(r.jhcisAt)}${r.jhcisVisitno ? ` visit ${r.jhcisVisitno}` : ''}`}`).join('\n');
+    try { await navigator.clipboard.writeText(t); setCopied(`คัดลอก ${list.length} รายชื่อแล้ว`); } catch { setCopied('คัดลอกไม่ได้'); }
+  };
+  const Tab = ({ k, l, n, c }) => <button type="button" onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-xs font-bold ring-1 ${tab === k ? `${c} ring-transparent text-white` : 'bg-white text-slate-600 ring-slate-200'}`}>{l} {n}</button>;
+  return (
+    <div className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-emerald-100 p-2 text-emerald-800"><div className="text-xl font-extrabold tabular-nums">{today.length}</div><div className="text-[11px]">สำเร็จวันนี้</div></div>
+        <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700"><div className="text-xl font-extrabold tabular-nums">{done.length}</div><div className="text-[11px]">สำเร็จทั้งหมดสะสม</div></div>
+        <div className={`rounded-lg p-2 ${fail.length ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500'}`}><div className="text-xl font-extrabold tabular-nums">{fail.length}</div><div className="text-[11px]">ไม่สำเร็จ (ค้างผิดพลาด)</div></div>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Tab k="today" l="นำเข้าวันนี้" n={today.length} c="bg-emerald-600" /><Tab k="all" l="ทั้งหมดที่เคยนำเข้า" n={done.length} c="bg-teal-600" /><Tab k="fail" l="ไม่สำเร็จ" n={fail.length} c="bg-red-600" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ/เลขบัตร" className="ml-auto w-36 rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+        <button type="button" onClick={copy} className="btn btn-outline !py-1 text-xs">คัดลอกรายชื่อ</button>
+      </div>
+      {copied && <div className="text-xs text-emerald-700" role="status">{copied}</div>}
+      {list.length === 0 ? <div className="py-3 text-center text-xs text-slate-500">ไม่มีรายการ</div> : (
+        <ul className="max-h-64 space-y-1 overflow-y-auto text-xs">
+          {list.slice(0, 500).map((r, i) => <li key={r.id} className={`rounded-lg bg-white p-2 ring-1 ${r.jhcis === 'error' ? 'ring-red-200' : 'ring-slate-100'}`}>
+            <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-slate-400">{i + 1}.</span><b>{r.name || '-'}</b><span className="font-mono text-slate-500">{fmtC(r.cid) || 'ไม่มีเลขบัตร'}</span>{r.villageNo ? <span className="text-slate-500">ม.{r.villageNo}</span> : null}{r.program === 'iron' ? <span className="rounded bg-pink-100 px-1 text-pink-700">แก้มแดง</span> : null}</div>
+            <div className={r.jhcis === 'error' ? 'text-red-700' : 'text-slate-500'}>{r.jhcis === 'error' ? `ผิดพลาด: ${r.jhcisError || '-'}` : `นำเข้า ${fmtDT(r.jhcisAt)}${r.jhcisVisitno ? ` · visit ${r.jhcisVisitno}` : ''}`}</div>
+          </li>)}
+        </ul>
+      )}
+      {list.length > 500 && <div className="text-[11px] text-slate-500">แสดง 500 รายการแรก จาก {list.length} (ใช้ช่องค้นหาเพื่อกรอง)</div>}
+    </div>
+  );
+}
 export function JhcisModal({ rows, onClose, onAuthen }) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [chk, setChk] = useState(false);
   const staff = useJhcisStaff(); const [scr, setScr] = useState(lastScreener());
@@ -229,7 +268,7 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
     catch { setMsg('คัดลอกไม่ได้ — เปิดคิว Authen แล้วคัดลอกทีละราย'); }
   };
   return (
-    <Modal title="นำเข้า JHCIS" onClose={onClose} footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
+    <Modal title="นำเข้า JHCIS" onClose={onClose} wide footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
       <div className="space-y-3 text-sm">
         <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
           {[['นำเข้าสำเร็จวันนี้', doneToday, 'bg-emerald-50 text-emerald-700'], ['คงค้าง (ยังไม่เข้า JHCIS)', pending.length, pending.length ? 'bg-amber-50 text-amber-700' : 'bg-slate-50 text-slate-500'], ['อยู่ในคิว', queued, 'bg-sky-50 text-sky-700'], ['ผิดพลาด', errs.length, 'bg-red-50 text-red-700']].map(([l, v, t]) => <div key={l} className={`rounded-xl p-3 ${t}`}><div className="text-2xl font-extrabold tabular-nums">{v}</div><div className="text-xs">{l}</div></div>)}
@@ -237,6 +276,7 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
         <p className="text-xs text-slate-500">สำเร็จทั้งหมดสะสม {doneAll} ราย · คงค้างแยกเป็น พร้อมนำเข้า {toQueue.length} · รอตรวจสอบ อสม. {waiting.length} · อยู่ในคิว {queued} · ผิดพลาด {errs.length}</p>
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} def={staff.def} /></div><ScreenerDefaultButton /></div>
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
+        <ImportSummary rows={rows} />
         <ImportAll rows={rows} />
         <button type="button" className="btn btn-outline w-full" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง...' : `ส่งเข้าคิวอย่างเดียว (${toQueue.length + errs.length} รายการ) — ยังไม่ลงฐาน`}</button>
         {pending.length > 0 && (
