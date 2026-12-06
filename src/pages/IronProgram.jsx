@@ -21,6 +21,7 @@ import AuthenQueue from './ncd/AuthenQueue';
 import AsmDaily from './ncd/AsmDaily';
 import IronReport from './ncd/IronReport';
 import IronLabel from './ncd/IronLabel';
+import IronRegister from './ncd/IronRegister';
 import { hasLast, randomVitals } from '../lib/ironVitals';
 import { JhcisModal } from './ncd/NcdTools';
 import { QmLoginButton, WatchStarter } from '../components/SyncNowButton';
@@ -256,7 +257,7 @@ export default function IronProgram() {
     <div className="space-y-4">
       <PageHeader icon={Heart} emoji="🌸" tone="from-rose-500 via-pink-500 to-orange-400" title="โครงการ “สาวไทยแก้มแดง”" subtitle="ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง” 🩷 · หญิงอายุ 13–45 ปี · ยาเสริมธาตุเหล็ก + โฟลิก · คัดกรอง NCD" />
       <div className="space-y-2">
-        <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑨ (แต่ละกลุ่มจัดตามหน้าที่)</p>
+        <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑩ (แต่ละกลุ่มจัดตามหน้าที่)</p>
         <div className="flex flex-wrap items-start gap-3">
           <Grp title="เตรียมก่อนเริ่มงาน" c={['ring-sky-200', 'text-sky-800', 'bg-sky-500']}>
             <WatchStarter num="①" className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
@@ -275,6 +276,7 @@ export default function IronProgram() {
           <Grp title="รายงาน" c={['ring-emerald-200', 'text-emerald-800', 'bg-emerald-500']}>
             <TB n="⑧" cls="from-emerald-400 to-teal-500 text-white" onClick={() => setM('report')}><FileSpreadsheet className="h-5 w-5" /> รายงานสาวไทยแก้มแดง (วัน/หมู่บ้าน/Excel)</TB>
             <TB n="⑨" cls="bg-white !text-slate-700 ring-1 ring-slate-200" onClick={() => setM('label')}><Tag className="h-4 w-4" /> พิมพ์สลากยา 80×50 มม.</TB>
+            <TB n="⑩" cls="bg-white !text-slate-700 ring-1 ring-slate-200" onClick={() => setM('register')}><ClipboardList className="h-4 w-4" /> พิมพ์ทะเบียนรับยา (ลงชื่อ)</TB>
           </Grp>
         </div>
       </div>
@@ -310,6 +312,7 @@ export default function IronProgram() {
       {m === 'asm' && <AsmDaily rows={rows || []} onClose={() => setM('')} />}
       {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
       {m === 'jhcis' && <JhcisModal defaultName="สุกัญญา สมสวัสดิ์" rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
+      {m === 'register' && <IronRegister villages={villages} onClose={() => setM('')} />}
       {m === 'label' && <IronLabel onClose={() => setM('')} />}
       {m === 'report' && <IronReport rows={rows || []} villages={villages} initDay onClose={() => setM('')} />}
       {form && <IronForm villages={villages} init={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
