@@ -309,7 +309,7 @@ export default function IronProgram() {
       {m === 'print' && <PrintForms only={['iron']} records={rows || []} onClose={() => setM('')} />}
       {m === 'asm' && <AsmDaily rows={rows || []} onClose={() => setM('')} />}
       {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
-      {m === 'jhcis' && <JhcisModal rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
+      {m === 'jhcis' && <JhcisModal defaultName="สุกัญญา สมสวัสดิ์" rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
       {m === 'label' && <IronLabel onClose={() => setM('')} />}
       {m === 'report' && <IronReport rows={rows || []} villages={villages} initDay onClose={() => setM('')} />}
       {form && <IronForm villages={villages} init={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}

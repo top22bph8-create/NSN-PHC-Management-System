@@ -152,11 +152,14 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
 
 // "นำเข้า JHCIS": เฟสนี้ยังไม่เขียนลงฐาน JHCIS — จัดคิวรายการที่ตรวจแล้ว + ดาวน์โหลดใบรหัสไปคีย์เอง; ตัวเขียนกลับอัตโนมัติจะตามมาหลังทดสอบบนฐานสำเนา
 // ปุ่มเดียวทำครบ: ดึงรายชื่อเจ้าหน้าที่ + ส่งเข้าคิว + ลงฐาน JHCIS (NCD และโครงการสาวไทยแก้มแดง) · ตั้ง "นำเข้าอัตโนมัติ" ครั้งเดียวได้ — ไม่ต้องจำว่าต้องกดอะไร
-export function ImportAll({ rows, compact = false }) {
+// หาผู้ใช้ JHCIS จากชื่อ-สกุลที่โครงการกำหนด (ไม่นับคำนำหน้า) — ใช้กับโครงการที่ลงเจ้าหน้าที่ผู้ให้บริการตายตัว
+const findStaffByName = (all, name) => { const t = String(name || '').replace(/^(นางสาว|น\.ส\.|นาง|นาย)\s*/, '').split(/\s+/).filter(Boolean); return t.length ? (all || []).find((x) => t.every((w) => String(x.name || x.personName || '').includes(w))) || null : null; };
+export function ImportAll({ rows, compact = false, defaultName = '' }) {
   const staff = useJhcisStaff(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin';
   const [auto, setAuto] = useState(null); const [aerr, setAerr] = useState('');
   useEffect(() => onSnapshot(doc(db, 'settings', 'ncdAuto'), (d) => setAuto(d.exists() ? d.data() : {}), () => setAuto({})), []);
-  const sp = (staff.list || []).find((x) => x.username === (lastScreener() || staff.def)) || (staff.list || []).find((x) => x.username === staff.def);
+  const fx = defaultName ? findStaffByName(staff.all, defaultName) : null;
+  const sp = fx || (defaultName ? null : (staff.list || []).find((x) => x.username === (lastScreener() || staff.def)) || (staff.list || []).find((x) => x.username === staff.def));
   const pend = rows.filter((r) => r.jhcis !== 'done');
   const toQueue = pend.filter((r) => r.jhcis !== 'queued' && (r.source !== 'asm' || r.review === 'approved'));
   const errs = pend.filter((r) => r.jhcis === 'error');
@@ -225,9 +228,12 @@ function ImportSummary({ rows }) {
     </div>
   );
 }
-export function JhcisModal({ rows, onClose, onAuthen }) {
+export function JhcisModal({ rows, onClose, onAuthen, defaultName = '' }) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [chk, setChk] = useState(false);
-  const staff = useJhcisStaff(); const [scr, setScr] = useState(lastScreener());
+  const staff = useJhcisStaff(); const [scr, setScr] = useState(defaultName ? '' : lastScreener());
+  // โครงการที่กำหนดเจ้าหน้าที่ให้บริการตายตัว (เช่น สาวไทยแก้มแดง) — หาจากรายชื่อผู้ใช้ JHCIS ตามชื่อ-สกุล
+  const forced = useMemo(() => (defaultName ? findStaffByName(staff.all, defaultName) : null), [defaultName, staff.all]);
+  const staffList = useMemo(() => (forced && !(staff.list || []).some((x) => x.username === forced.username) ? [...(staff.list || []), forced] : staff.list), [forced, staff.list]);
   const ready = useMemo(() => rows.filter((r) => r.jhcis !== 'done' && (r.source !== 'asm' || r.review === 'approved')), [rows]);
   const waiting = rows.filter((r) => r.jhcis !== 'done' && r.source === 'asm' && r.review !== 'approved');
   const toQueue = ready.filter((r) => r.jhcis !== 'queued'); const queued = ready.length - toQueue.length;
@@ -235,7 +241,7 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
   const doneToday = rows.filter((r) => r.jhcis === 'done' && sameDay(r.jhcisAt)).length;
   const doneAll = rows.filter((r) => r.jhcis === 'done').length;
   const pending = rows.filter((r) => r.jhcis !== 'done'); // คงค้างทั้งหมด (ยังไม่เข้า JHCIS)
-  const effScr = scr || staff.def; const sp = (staff.list || []).find((x) => x.username === effScr);
+  const effScr = scr || forced?.username || staff.def; const sp = (staffList || []).find((x) => x.username === effScr);
   const noScr = toQueue.filter((r) => !r.screener?.username).length;
   const reason = (r) => (r.jhcis === 'error' ? `ผิดพลาด: ${r.jhcisError || '-'}` : r.source === 'asm' && r.review !== 'approved' ? 'รอเจ้าหน้าที่ตรวจสอบ (อสม.)' : r.jhcis === 'queued' ? 'อยู่ในคิว — รอเครื่อง JHCIS รัน ncd-import.bat' : !r.cid || String(r.cid).length !== 13 ? 'ยังไม่ส่งเข้าคิว · ไม่มีเลขบัตร 13 หลัก (เขียนลง JHCIS ไม่ได้)' : 'ยังไม่ส่งเข้าคิว — กดนำเข้า JHCIS');
   // นำเข้า JHCIS ในปุ่มเดียว: ใส่ผู้คัดกรอง (เฉพาะรายการที่ยังไม่ระบุ) + เข้าคิวส่ง — เครื่อง JHCIS จะเขียนลงฐานตามคิวและแจ้งผลกลับ
@@ -248,7 +254,7 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
         todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
         await b.commit();
       }
-      if (sp) rememberScreener(sp.username);
+      if (sp && !defaultName) rememberScreener(sp.username);
       setMsg(`ส่งเข้าคิวนำเข้า JHCIS แล้ว ${todo.length} รายการ — เครื่อง JHCIS จะเขียนลงฐานเมื่อรัน ncd-import.bat`);
     } catch (e) { setMsg(e.message || 'ไม่สำเร็จ'); } finally { setBusy(false); }
   };
@@ -274,10 +280,11 @@ export function JhcisModal({ rows, onClose, onAuthen }) {
           {[['นำเข้าสำเร็จวันนี้', doneToday, 'bg-emerald-50 text-emerald-700'], ['คงค้าง (ยังไม่เข้า JHCIS)', pending.length, pending.length ? 'bg-amber-50 text-amber-700' : 'bg-slate-50 text-slate-500'], ['อยู่ในคิว', queued, 'bg-sky-50 text-sky-700'], ['ผิดพลาด', errs.length, 'bg-red-50 text-red-700']].map(([l, v, t]) => <div key={l} className={`rounded-xl p-3 ${t}`}><div className="text-2xl font-extrabold tabular-nums">{v}</div><div className="text-xs">{l}</div></div>)}
         </div>
         <p className="text-xs text-slate-500">สำเร็จทั้งหมดสะสม {doneAll} ราย · คงค้างแยกเป็น พร้อมนำเข้า {toQueue.length} · รอตรวจสอบ อสม. {waiting.length} · อยู่ในคิว {queued} · ผิดพลาด {errs.length}</p>
-        <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staff.list} err={staff.err} def={staff.def} /></div><ScreenerDefaultButton /></div>
+        <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staffList} err={staff.err} def={forced?.username || staff.def} />
+          {defaultName && (forced ? <p className="mt-1 text-xs text-emerald-700">ผู้ให้บริการที่จะลง JHCIS: {staffLabel(forced)} (กำหนดตามโครงการ)</p> : staff.all && <p className="mt-1 text-xs text-amber-800">ไม่พบ “{defaultName}” ในรายชื่อผู้ใช้ JHCIS — รัน staff-sync.bat ที่เครื่อง JHCIS หรือเลือกเจ้าหน้าที่เอง</p>)}</div><ScreenerDefaultButton /></div>
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
         <ImportSummary rows={rows} />
-        <ImportAll rows={rows} />
+        <ImportAll rows={rows} defaultName={defaultName} />
         <button type="button" className="btn btn-outline w-full" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง...' : `ส่งเข้าคิวอย่างเดียว (${toQueue.length + errs.length} รายการ) — ยังไม่ลงฐาน`}</button>
         {pending.length > 0 && (
           <div className="space-y-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
