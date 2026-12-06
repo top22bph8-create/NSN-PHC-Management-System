@@ -21,6 +21,7 @@ import AuthenQueue from './ncd/AuthenQueue';
 import AsmDaily from './ncd/AsmDaily';
 import IronReport from './ncd/IronReport';
 import IronLabel from './ncd/IronLabel';
+import { hasLast, randomVitals } from '../lib/ironVitals';
 import { JhcisModal } from './ncd/NcdTools';
 import { QmLoginButton, WatchStarter } from '../components/SyncNowButton';
 import { searchPeople } from '../lib/personSearch';
@@ -35,6 +36,8 @@ function IronForm({ villages, init, onClose, onSaved }) {
   const { profile } = useAuth();
   const [f, setF] = useState({ ...EMPTY(), ...(init || {}) }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+  const randomize = () => setF((p) => ({ ...p, ...randomVitals(p.last) }));
+  useEffect(() => { setF((p) => (p.weight || p.sbp1 ? p : { ...p, ...randomVitals(p.last) })); }, []); // เติมค่าปกติอัตโนมัติจากผลมารับบริการล่าสุด
   const age = ageFromBirth(f.birthDate, f.screenDate ? new Date(f.screenDate) : new Date());
   const bmi = calcBmi(f.weight, f.height);
   const save = async () => {
@@ -47,7 +50,7 @@ function IronForm({ villages, init, onClose, onSaved }) {
     if (!(Number(f.ferrousQty) > 0 && Number(f.folicQty) > 0)) return setErr('จำนวนยาต้องมากกว่า 0');
     setBusy(true); setErr('');
     try {
-      const data = { ...f, cid, name: f.name.trim(), sex: 'F', age, ageGroup: age <= 34 ? '15-34' : '35-59', bmi, program: 'iron', ferrousQty: Number(f.ferrousQty), folicQty: Number(f.folicQty),
+      const { last: _l, ...fRest } = f; const data = { ...fRest, cid, name: f.name.trim(), sex: 'F', age, ageGroup: age <= 34 ? '15-34' : '35-59', bmi, program: 'iron', ferrousQty: Number(f.ferrousQty), folicQty: Number(f.folicQty),
         jhcis: 'pending', screenedBy: profile?.name || profile?.email || '', createdAt: serverTimestamp(),
         phone: String(f.phone || '').replace(/\D/g, ''), authen: { status: 'requested', auto: true, phone: String(f.phone || '').replace(/\D/g, ''), requestedBy: profile?.name || profile?.email || '', requestedAt: serverTimestamp() } };
       const r = await addDoc(collection(db, 'ncdScreenings'), data);
@@ -68,7 +71,7 @@ function IronForm({ villages, init, onClose, onSaved }) {
           <Field label="หมู่บ้าน *"><select className={inp} value={f.villageNo} onChange={(e) => set('villageNo', e.target.value)}><option value="">— เลือก —</option>{(villages || []).map((v) => <option key={v.no} value={v.no}>หมู่ {v.no} {v.name}</option>)}</select></Field>
           <Field label="สถานที่ให้บริการ"><select className={inp} value={f.screenPlace} onChange={(e) => set('screenPlace', e.target.value)}><option value="community">ในชุมชน/นอกสถานบริการ</option><option value="unit">ในสถานบริการ</option></select></Field>
         </div>
-        <IronFields f={f} set={set} bmi={bmi} />
+        <IronFields onRandom={randomize} hasLast={hasLast(f.last)} f={f} set={set} bmi={bmi} />
       </div>
     </Modal>
   );
@@ -246,7 +249,7 @@ export default function IronProgram() {
     catch (e) { setMsg('ไม่สำเร็จ: ' + (e.code || e.message)); } finally { setQbusy(false); }
   };
   const approve = (r) => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' });
-  const pick = (p) => setForm({ cid: p.cid || '', name: p.name, birthDate: p.birth || '', villageNo: v, houseNo: p.hno || '' });
+  const pick = (p) => setForm({ cid: p.cid || '', name: p.name, birthDate: p.birth || '', villageNo: v, houseNo: p.hno || '', last: p.last || '' });
   const goRecord = (no) => { setV(no); setTab('record'); };
   const TABS = [['overview', '🌸 ภาพรวม / QR อสม.'], ['record', '📝 บันทึก'], ['records', `📋 รายการที่บันทึก / คิว JHCIS${rows ? ` (${rows.length})` : ''}`]];
   return (

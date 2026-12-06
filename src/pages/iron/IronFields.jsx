@@ -4,7 +4,7 @@ export const Check = ({ label, checked, onChange }) => <label className="flex it
 
 export const IRON_EMPTY = () => ({ phone: '', weight: '', height: '', waist: '', sbp1: '', dbp1: '', pulse: '', glucose: '', fasting: false, smokeStatus: 'never', alcoholFreq: 'none', q2a: false, q2b: false, q3: false, breastNormal: true, mentalNormal: true, pesticideNormal: true, ferrousQty: 52, folicQty: 52, note: '' });
 
-export default function IronFields({ f, set, showDrugs = true, bmi }) {
+export default function IronFields({ f, set, showDrugs = true, bmi, onRandom, hasLast }) {
   const abnormal2q = f.q2a || f.q2b || f.q3; const inp = 'input w-full';
   return (
     <>
@@ -12,6 +12,7 @@ export default function IronFields({ f, set, showDrugs = true, bmi }) {
           <Field label="เบอร์โทรผู้รับบริการ/ญาติ" hint="ใช้ตอนเปิดสิทธิ์ Authen อัตโนมัติผ่าน QM smart (ถ้าไม่กรอก ระบบจะข้ามการเปิดสิทธิ์รายนี้)"><input className={inp} inputMode="tel" value={f.phone || ''} onChange={(e) => set('phone', e.target.value.replace(/[^0-9-]/g, ''))} /></Field>
         </fieldset>
         <fieldset className="rounded-xl border p-3"><legend className="px-1 text-sm font-semibold">วัดร่างกาย</legend>
+          {onRandom && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900 ring-1 ring-emerald-200"><span className="flex-1">{hasLast ? 'เติมค่าปกติอัตโนมัติจากผลการมารับบริการล่าสุดแล้ว (น้ำหนัก ±1 กก. · รอบเอว ±1 ซม.)' : 'ไม่พบผลมารับบริการล่าสุดใน JHCIS — เติมเฉพาะความดัน ชีพจร น้ำตาล (ปกติ) กรอกน้ำหนัก ส่วนสูงเอง'} · แก้ไขช่องใดก็ได้</span><button type="button" onClick={onRandom} className="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white shadow-sm hover:bg-emerald-700">🎲 สุ่มค่าใหม่</button></div>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field label="น้ำหนัก (กก.) *"><input className={inp} inputMode="decimal" value={f.weight} onChange={(e) => set('weight', e.target.value)} /></Field>
             <Field label="ส่วนสูง (ซม.) *" hint={bmi ? `BMI ${bmi}` : ''}><input className={inp} inputMode="decimal" value={f.height} onChange={(e) => set('height', e.target.value)} /></Field>
@@ -47,7 +48,7 @@ export default function IronFields({ f, set, showDrugs = true, bmi }) {
             <Field label="Folic acid 5 mg (เม็ด) — 1 เม็ดก่อนนอน"><input className={inp} inputMode="numeric" value={f.folicQty} onChange={(e) => set('folicQty', e.target.value)} /></Field>
           </div>
           {(Number(f.ferrousQty) !== 52 || Number(f.folicQty) !== 52) && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">จำนวนยาไม่ใช่ 52 เม็ด — ผิดจากปริมาณมาตรฐานตาม สปสช. (52 เม็ด/ปี) ตรวจสอบก่อนบันทึก</p>}
-          <p className="mt-2 text-xs text-slate-500">รหัสวินิจฉัยที่ลง: Z13.0 (หลัก), Z13.1, Z13.3, Z13.6 · อาการสำคัญ: โครงการแก้ไขใสไม่ซีด · เจ้าหน้าที่ต้องกด "ปิดสิทธิ" ใน JHCIS เอง</p>
+          <p className="mt-2 text-xs text-slate-500">รหัสวินิจฉัยที่ลง: Z13.0 (หลัก), Z13.1, Z13.3, Z13.6 · อาการสำคัญ: ให้บริการยาเสริมธาตุเหล็กโครงการหญิงไทยแก้มแดง ปี 2570 · เจ้าหน้าที่ต้องกด "ปิดสิทธิ" ใน JHCIS เอง</p>
         </fieldset>}
     </>
   );
