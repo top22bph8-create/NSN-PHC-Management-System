@@ -122,6 +122,21 @@ function useStatus() {
 
 function Bar({ pct }) { return <div className="h-2 overflow-hidden rounded-full bg-rose-100"><div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-pink-500 transition-all" style={{ width: `${Math.min(100, pct)}%` }} /></div>; }
 
+const VTONE = [
+  { emoji: '🏡', head: 'from-rose-100 to-pink-50', ring: 'ring-rose-200', txt: 'text-rose-800', sub: 'text-rose-500', stroke: '#e11d48', bar: 'from-rose-400 to-pink-500', btn: 'from-rose-500 to-pink-500' },
+  { emoji: '🌳', head: 'from-emerald-100 to-green-50', ring: 'ring-emerald-200', txt: 'text-emerald-800', sub: 'text-emerald-600', stroke: '#059669', bar: 'from-emerald-400 to-green-500', btn: 'from-emerald-500 to-green-600' },
+  { emoji: '🌾', head: 'from-amber-100 to-yellow-50', ring: 'ring-amber-200', txt: 'text-amber-800', sub: 'text-amber-600', stroke: '#d97706', bar: 'from-amber-400 to-yellow-500', btn: 'from-amber-500 to-orange-500' },
+  { emoji: '🏞️', head: 'from-sky-100 to-cyan-50', ring: 'ring-sky-200', txt: 'text-sky-800', sub: 'text-sky-600', stroke: '#0284c7', bar: 'from-sky-400 to-cyan-500', btn: 'from-sky-500 to-blue-600' },
+  { emoji: '🌻', head: 'from-orange-100 to-amber-50', ring: 'ring-orange-200', txt: 'text-orange-800', sub: 'text-orange-600', stroke: '#ea580c', bar: 'from-orange-400 to-amber-500', btn: 'from-orange-500 to-red-500' },
+  { emoji: '🪻', head: 'from-violet-100 to-purple-50', ring: 'ring-violet-200', txt: 'text-violet-800', sub: 'text-violet-600', stroke: '#7c3aed', bar: 'from-violet-400 to-purple-500', btn: 'from-violet-500 to-purple-600' },
+  { emoji: '🌿', head: 'from-teal-100 to-lime-50', ring: 'ring-teal-200', txt: 'text-teal-800', sub: 'text-teal-600', stroke: '#0d9488', bar: 'from-teal-400 to-lime-500', btn: 'from-teal-500 to-emerald-600' },
+  { emoji: '🌺', head: 'from-fuchsia-100 to-pink-50', ring: 'ring-fuchsia-200', txt: 'text-fuchsia-800', sub: 'text-fuchsia-600', stroke: '#c026d3', bar: 'from-fuchsia-400 to-pink-500', btn: 'from-fuchsia-500 to-pink-600' },
+];
+function Ring({ pct, stroke, txt }) {
+  const r = 18; const C = 2 * Math.PI * r; const v = Math.min(100, pct);
+  return <div className="relative h-14 w-14 shrink-0"><svg viewBox="0 0 44 44" className="h-14 w-14 -rotate-90"><circle cx="22" cy="22" r={r} fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="5" /><circle cx="22" cy="22" r={r} fill="none" stroke={stroke} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(C * v) / 100} ${C}`} /></svg><span className={`absolute inset-0 grid place-items-center text-xs font-extrabold ${txt}`}>{pct}%</span></div>;
+}
+
 // ภาพรวม: การ์ดสรุป + การ์ดรายหมู่บ้าน + ปุ่ม QR
 function Overview({ st, err, busy, load, villages, goRecord }) {
   const [qrOpen, setQrOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false);
@@ -144,13 +159,23 @@ function Overview({ st, err, busy, load, villages, goRecord }) {
             <div key={t} className={`rounded-2xl bg-gradient-to-br ${c} p-4 shadow-sm ring-1 ring-black/5`}><div className="text-2xl">{e}</div><div className="text-3xl font-extrabold">{n}</div><div className="text-xs font-medium opacity-80">{t}</div></div>))}
         </div>
         <Bar pct={pct} />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map(([no, c]) => { const d = c.jh + c.appOnly; const p = c.total ? Math.round((d / c.total) * 100) : 0; return (
-            <div key={no} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-rose-100">
-              <div className="flex items-center justify-between"><div className="font-bold text-slate-800">🏡 หมู่ {no} {vName(no)}</div><span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">{p}%</span></div>
-              <div className="my-2"><Bar pct={p} /></div>
-              <div className="flex justify-between text-sm"><span>เป้าหมาย <b>{c.total}</b></span><span className="text-emerald-700">ทำแล้ว <b>{d}</b></span><span className="text-rose-700">ยังไม่ทำ <b>{c.total - d}</b></span></div>
-              <button className={`${BTN_O} mt-3 w-full !py-2`} onClick={() => goRecord(no)}>ดูรายชื่อ / บันทึก</button>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.map(([no, c]) => { const d = c.jh + c.appOnly; const p = c.total ? Math.round((d / c.total) * 100) : 0; const T = VTONE[Number(no) % VTONE.length]; return (
+            <div key={no} className={`overflow-hidden rounded-3xl bg-white shadow-md ring-1 ${T.ring} transition hover:-translate-y-0.5 hover:shadow-lg`}>
+              <div className={`flex items-center gap-3 bg-gradient-to-r ${T.head} px-4 py-3`}>
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/80 text-3xl shadow-sm">{T.emoji}</span>
+                <div className="min-w-0 flex-1"><div className={`text-xs font-bold ${T.sub}`}>หมู่ที่ {no}</div><div className={`truncate text-lg font-extrabold ${T.txt}`}>{vName(no) || `หมู่ ${no}`}</div></div>
+                <Ring pct={p} stroke={T.stroke} txt={T.txt} />
+              </div>
+              <div className="space-y-3 p-4">
+                <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full bg-gradient-to-r ${T.bar} transition-all`} style={{ width: `${Math.min(100, p)}%`, minWidth: d ? '6px' : 0 }} /></div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-slate-50 py-2"><div className="text-[11px] font-semibold text-slate-500">🎯 เป้าหมาย</div><div className="text-xl font-extrabold tabular-nums text-slate-800">{c.total}</div></div>
+                  <div className="rounded-xl bg-emerald-50 py-2"><div className="text-[11px] font-semibold text-emerald-700">✅ ทำแล้ว</div><div className="text-xl font-extrabold tabular-nums text-emerald-700">{d}</div></div>
+                  <div className="rounded-xl bg-rose-50 py-2"><div className="text-[11px] font-semibold text-rose-700">⏳ ยังไม่ทำ</div><div className="text-xl font-extrabold tabular-nums text-rose-700">{c.total - d}</div></div>
+                </div>
+                <button className={`w-full rounded-xl bg-gradient-to-r ${T.btn} px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-105`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก</button>
+              </div>
             </div>); })}
         </div>
       </>)}
