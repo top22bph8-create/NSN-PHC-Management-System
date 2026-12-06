@@ -2,7 +2,7 @@
 // บันทึกในคอลเลกชัน ncdScreenings (program='iron') → เจ้าหน้าที่ "ส่งเข้าคิว" → เครื่อง JHCIS รัน iron-writeback เขียนเป็นวิสิตใหม่ (ปิดสิทธิเองใน JHCIS)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
-import { BadgeCheck, ClipboardList, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, KeyRound, MapPinned, Plus, Printer, QrCode, RefreshCw, Trash2, Users } from 'lucide-react';
+import { BadgeCheck, ClipboardList, Copy, DatabaseZap, Download, FileSpreadsheet, Heart, KeyRound, MapPinned, Plus, Printer, QrCode, Tag, RefreshCw, Trash2, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +20,7 @@ import PrintForms, { printOne } from './ncd/PrintForms';
 import AuthenQueue from './ncd/AuthenQueue';
 import AsmDaily from './ncd/AsmDaily';
 import IronReport from './ncd/IronReport';
+import IronLabel from './ncd/IronLabel';
 import { JhcisModal } from './ncd/NcdTools';
 import { WatchStarter } from '../components/SyncNowButton';
 import { searchPeople } from '../lib/personSearch';
@@ -227,7 +228,7 @@ export default function IronProgram() {
     <div className="space-y-4">
       <PageHeader icon={Heart} emoji="🌸" tone="from-rose-500 via-pink-500 to-orange-400" title="โครงการ “สาวไทยแก้มแดง”" subtitle="ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง” 🩷 · หญิงอายุ 13–45 ปี · ยาเสริมธาตุเหล็ก + โฟลิก · คัดกรอง NCD" />
       <div className="space-y-2">
-        <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑧ (แต่ละกลุ่มจัดตามหน้าที่)</p>
+        <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑨ (แต่ละกลุ่มจัดตามหน้าที่)</p>
         <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-4">
           <Grp title="เตรียมก่อนเริ่มงาน" c={['ring-sky-200', 'text-sky-800', 'bg-sky-500']}>
             <WatchStarter num="①" className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
@@ -244,6 +245,7 @@ export default function IronProgram() {
           </Grp>
           <Grp title="รายงาน" c={['ring-emerald-200', 'text-emerald-800', 'bg-emerald-500']}>
             <TB n="⑧" cls="from-emerald-400 to-teal-500 text-white" onClick={() => setM('report')}><FileSpreadsheet className="h-5 w-5" /> รายงานสาวไทยแก้มแดง (วัน/หมู่บ้าน/Excel)</TB>
+            <TB n="⑨" cls="bg-white !text-slate-700 ring-1 ring-slate-200" onClick={() => setM('label')}><Tag className="h-4 w-4" /> พิมพ์สลากยา 80×50 มม.</TB>
           </Grp>
         </div>
       </div>
@@ -279,6 +281,7 @@ export default function IronProgram() {
       {m === 'asm' && <AsmDaily rows={rows || []} onClose={() => setM('')} />}
       {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
       {m === 'jhcis' && <JhcisModal rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
+      {m === 'label' && <IronLabel onClose={() => setM('')} />}
       {m === 'report' && <IronReport rows={rows || []} villages={villages} initDay onClose={() => setM('')} />}
       {form && <IronForm villages={villages} init={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
       {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'iron-program', label: del.name }); setDel(null); load(v); }} />}
