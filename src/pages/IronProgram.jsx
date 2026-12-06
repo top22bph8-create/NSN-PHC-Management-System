@@ -225,7 +225,7 @@ function RecordTab({ st, load, villages, v, setV, onPick, onManual }) {
 
 // ปุ่ม/กลุ่มปุ่มแถบเครื่องมือ (มีเลขลำดับกำกับ เหมือนหน้าคัดกรอง NCD)
 const TB = ({ n, cls, onClick, children }) => <button type="button" onClick={onClick} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br ${cls} px-4 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-slate-800 shadow ring-1 ring-black/10">{n}</span>{children}</button>;
-const Grp = ({ title, c, children }) => <div className={`rounded-2xl bg-white p-2.5 shadow-sm ring-1 ${c[0]}`}><div className={`mb-2 flex items-center gap-2 text-sm font-extrabold ${c[1]}`}><span className={`h-4 w-1.5 rounded-full ${c[2]}`} />{title}</div><div className="flex flex-wrap items-center gap-2">{children}</div></div>;
+const Grp = ({ title, c, children }) => <div className={`min-w-[15rem] max-w-full rounded-2xl bg-white p-3 shadow-sm ring-1 ${c[0]}`}><div className={`mb-2 flex items-center gap-2 text-sm font-extrabold ${c[1]}`}><span className={`h-4 w-1.5 rounded-full ${c[2]}`} />{title}</div><div className="flex flex-col items-stretch gap-2 [&>*]:w-full [&_a.btn]:w-full [&_a.btn]:justify-start [&>button]:justify-start">{children}</div></div>;
 
 export default function IronProgram() {
   const villages = useVillages(); const { st, err, busy, load } = useStatus();
@@ -254,7 +254,7 @@ export default function IronProgram() {
       <PageHeader icon={Heart} emoji="🌸" tone="from-rose-500 via-pink-500 to-orange-400" title="โครงการ “สาวไทยแก้มแดง”" subtitle="ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง” 🩷 · หญิงอายุ 13–45 ปี · ยาเสริมธาตุเหล็ก + โฟลิก · คัดกรอง NCD" />
       <div className="space-y-2">
         <p className="text-xs text-slate-500">ลำดับการใช้งานประจำวัน: กดปุ่มตามหมายเลข ① → ⑨ (แต่ละกลุ่มจัดตามหน้าที่)</p>
-        <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-4">
+        <div className="flex flex-wrap items-start gap-3">
           <Grp title="เตรียมก่อนเริ่มงาน" c={['ring-sky-200', 'text-sky-800', 'bg-sky-500']}>
             <WatchStarter num="①" className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
             <QmLoginButton className="!rounded-xl !px-4 !py-2.5 !text-sm !font-bold whitespace-nowrap" />
