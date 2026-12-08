@@ -81,6 +81,22 @@ export default function IronReport({ rows, villages, onClose, initDay = false })
     w.document.close();
   };
 
+  // รายงานผู้ได้รับยา (เฉพาะรายชื่อ) — ประจำวัน หรือ ทั้งหมดที่เคยรับยาในปีงบประมาณ · A4 แนวตั้ง
+  const printRecipients = (daily) => {
+    const f = daily ? todayStr() : fyStartOf(); const t = daily ? todayStr() : '';
+    const list = rows.filter((r) => r.screenDate >= f && (!t || r.screenDate <= t));
+    const w = window.open('', '_blank'); if (!w) { setMsg('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป'); return; }
+    const m = {}; list.forEach((r) => { (m[String(r.villageNo || '-')] ||= []).push(r); });
+    const nos = Object.keys(m).sort((a, b) => (a === '-') - (b === '-') || Number(a) - Number(b));
+    nos.forEach((no) => m[no].sort((a, b) => String(a.screenDate).localeCompare(String(b.screenDate)) || String(a.name).localeCompare(String(b.name), 'th')));
+    const fyb = fyBEOf(f) || '2570'; const n = personsOf(list);
+    const title = daily ? `รายงานผู้ได้รับยาประจำวันที่ ${fmtDate(todayStr())}` : `รายงานผู้ได้รับยาทั้งหมด ปีงบประมาณ ${fyb} (ตั้งแต่ ${fmtDate(f)} ถึงปัจจุบัน)`;
+    const body = nos.map((no) => `<h3>หมู่ ${esc(no)} ${esc(vname(no))} <span>(${m[no].length} ราย)</span></h3><table><tr><th style="width:24px">ที่</th><th>ชื่อ-สกุล</th><th style="width:34px">อายุ</th><th style="width:52px">บ้านเลขที่</th><th style="width:64px">วันที่รับยา</th><th style="width:40px">ยา (เม็ด)</th><th style="width:70px">Authen</th><th style="width:64px">JHCIS</th></tr>${m[no].map((r, i) => `<tr><td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${esc(r.age)}</td><td>${esc(r.houseNo || '')}</td><td>${esc(fmtDate(r.screenDate))}</td><td>${IRON_TABLETS}</td><td>${esc(authenTxt(r))}</td><td>${esc(jhTxt(r))}</td></tr>`).join('')}</table>`).join('') || '<p style="text-align:center">ไม่มีผู้ได้รับยาในช่วงนี้</p>';
+    const vsum = nos.map((no) => `<tr><td class="l">หมู่ ${esc(no)} ${esc(vname(no))}</td><td>${personsOf(m[no])}</td><td>${personsOf(m[no]) * IRON_TABLETS}</td></tr>`).join('');
+    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${ORG_CSS}@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:'TH Sarabun New','Sarabun','Noto Sans Thai',sans-serif;margin:0;font-size:12pt;color:#000}h1{font-size:15pt;margin:4px 0 0;text-align:center}.sub{text-align:center;font-size:11pt;margin-bottom:6px}h3{font-size:12pt;margin:9px 0 2px}h3 span{font-weight:normal;font-size:10.5pt}table{border-collapse:collapse;width:100%;margin:2px 0 4px}tr{page-break-inside:avoid}th,td{border:1px solid #444;padding:2px 5px;text-align:center;font-size:10.5pt}th{background:#eee}td.l{text-align:left}.t td{font-weight:bold;background:#f4f4f4}.sig{margin-top:22px;display:flex;justify-content:flex-end;font-size:11pt}.sig div{text-align:center;width:240px}</style></head><body>${orgBand(fyb)}<h1>${esc(title)}</h1><div class="sub">โครงการหญิงไทยแก้มแดง · ยาเม็ดเสริมธาตุเหล็กและโฟลิก ${IRON_TABLETS} เม็ด/คน/ปี · รวม ${list.length} ราย (${n} คน) · พิมพ์เมื่อ ${esc(fmtDate(todayStr()))}</div>${nos.length ? `<table><tr><th>หมู่บ้าน</th><th>จำนวนคน</th><th>ยา (เม็ด)</th></tr>${vsum}<tr class="t"><td class="l">รวม</td><td>${n}</td><td>${n * IRON_TABLETS}</td></tr></table>` : ''}${body}<div class="sig"><div>ลงชื่อ ................................................<br>(................................................)<br>ผู้รายงาน</div></div><script>window.onload=function(){setTimeout(function(){window.print()},500)}<\/script></body></html>`);
+    w.document.close();
+  };
+
   const exportExcel = async () => {
     setXbusy(true); setMsg('กำลังสร้างไฟล์ Excel…');
     try {
@@ -116,6 +132,8 @@ export default function IronReport({ rows, villages, onClose, initDay = false })
           <span className="flex-1" />
           <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={copy}><Copy className="h-4 w-4" /> คัดลอก</button>
           <button type="button" disabled={xbusy} className="btn btn-outline !py-1.5 text-xs" onClick={exportExcel}>{xbusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} ส่งออก Excel</button>
+          <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={() => printRecipients(true)} title="พิมพ์เฉพาะรายชื่อผู้ได้รับยาวันนี้ (A4 แนวตั้ง)"><FileText className="h-4 w-4" /> ผู้ได้รับยาวันนี้</button>
+          <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={() => printRecipients(false)} title="พิมพ์รายชื่อผู้ได้รับยาทั้งหมดในปีงบประมาณ (A4 แนวตั้ง)"><FileText className="h-4 w-4" /> ผู้ได้รับยาทั้งหมด</button>
           <button type="button" className="btn btn-primary !py-1.5 text-xs" onClick={print} title="เปิดหน้าต่างพิมพ์ A4 แนวตั้ง — เลือกปลายทาง “บันทึกเป็น PDF” เพื่อได้ไฟล์ PDF"><FileText className="h-4 w-4" /> ส่งออก PDF / พิมพ์ (A4 แนวตั้ง)</button>
         </div>
         <p className="-mt-1 text-[11px] text-slate-500">กด “ส่งออก PDF” แล้วในหน้าต่างพิมพ์ให้เลือกเครื่องพิมพ์เป็น “บันทึกเป็น PDF” (Save as PDF) · ขนาดกระดาษ A4 แนวตั้งตั้งให้อัตโนมัติ</p>
