@@ -250,7 +250,7 @@ export default function IronProgram() {
     catch (e) { setMsg('ไม่สำเร็จ: ' + (e.code || e.message)); } finally { setQbusy(false); }
   };
   const approve = (r) => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' });
-  const pick = (p) => setForm({ cid: p.cid || '', name: p.name, birthDate: p.birth || '', villageNo: v, houseNo: p.hno || '', last: p.last || '' });
+  const pick = (p) => setForm({ cid: p.cid || '', name: p.name, birthDate: p.birth || '', villageNo: v, houseNo: p.hno || '', last: p.last || '', phone: p.phone || '' });
   const goRecord = (no) => { setV(no); setTab('record'); };
   const TABS = [['overview', '🌸 ภาพรวม / QR อสม.'], ['record', '📝 บันทึก'], ['records', `📋 รายการที่บันทึก / คิว JHCIS${rows ? ` (${rows.length})` : ''}`]];
   return (
