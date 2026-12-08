@@ -7,6 +7,7 @@ import { Modal } from '../../components/ui';
 import { ironTargetStatus } from '../../lib/ncdPublic';
 import { fyStartOf } from './NcdTools';
 import { ORG_CSS, fyBEOf, orgBand } from '../../lib/formHeader';
+import { openPrint } from './PrintForms';
 
 export const IRON_RATE = 80; // บาท/คน/ปี (อัตราจ่ายตาม Fee Schedule — ตรวจประกาศ สปสช. ปีล่าสุดก่อนใช้เบิกจริง)
 export const IRON_TABLETS = 52; // เม็ด/คน/ปี
@@ -97,6 +98,16 @@ export default function IronReport({ rows, villages, onClose, initDay = false })
     w.document.close();
   };
 
+  // แบบคัดกรองที่กรอกข้อมูลแล้วของผู้ได้รับยา (ช่องลงชื่อ อสม. เว้นว่างไว้) — ประจำวัน/ทั้งหมดในปีงบประมาณ
+  const printScreening = (daily) => {
+    const f = daily ? todayStr() : fyStartOf(); const t = daily ? todayStr() : '';
+    const list = rows.filter((r) => r.screenDate >= f && (!t || r.screenDate <= t)).sort((a, b) => Number(a.villageNo || 999) - Number(b.villageNo || 999) || String(a.name).localeCompare(String(b.name), 'th'));
+    if (!list.length) { setMsg('ไม่มีผู้ได้รับยาในช่วงนี้'); return; }
+    if (list.length > 300 && !window.confirm(`มี ${list.length} ราย จะพิมพ์ 300 รายแรกเท่านั้นต่อครั้ง ต้องการดำเนินการต่อหรือไม่?`)) return;
+    if (!openPrint(list.slice(0, 300).map((r) => ({ key: 'iron', data: { ...r, screenedBy: '' } })))) setMsg('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป');
+    else setMsg(`เปิดแบบคัดกรองผู้ได้รับยา ${Math.min(300, list.length)} ราย (ไม่ใส่ชื่อ อสม.)`);
+  };
+
   const exportExcel = async () => {
     setXbusy(true); setMsg('กำลังสร้างไฟล์ Excel…');
     try {
@@ -134,6 +145,8 @@ export default function IronReport({ rows, villages, onClose, initDay = false })
           <button type="button" disabled={xbusy} className="btn btn-outline !py-1.5 text-xs" onClick={exportExcel}>{xbusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} ส่งออก Excel</button>
           <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={() => printRecipients(true)} title="พิมพ์เฉพาะรายชื่อผู้ได้รับยาวันนี้ (A4 แนวตั้ง)"><FileText className="h-4 w-4" /> ผู้ได้รับยาวันนี้</button>
           <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={() => printRecipients(false)} title="พิมพ์รายชื่อผู้ได้รับยาทั้งหมดในปีงบประมาณ (A4 แนวตั้ง)"><FileText className="h-4 w-4" /> ผู้ได้รับยาทั้งหมด</button>
+          <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={() => printScreening(true)} title="แบบคัดกรองที่กรอกข้อมูลแล้วของผู้ได้รับยาวันนี้ ไม่ใส่ชื่อ อสม."><FileText className="h-4 w-4" /> แบบคัดกรองผู้รับยาวันนี้</button>
+          <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={() => printScreening(false)} title="แบบคัดกรองที่กรอกข้อมูลแล้วของผู้ได้รับยาทั้งปีงบ ไม่ใส่ชื่อ อสม."><FileText className="h-4 w-4" /> แบบคัดกรองผู้รับยาทั้งหมด</button>
           <button type="button" className="btn btn-primary !py-1.5 text-xs" onClick={print} title="เปิดหน้าต่างพิมพ์ A4 แนวตั้ง — เลือกปลายทาง “บันทึกเป็น PDF” เพื่อได้ไฟล์ PDF"><FileText className="h-4 w-4" /> ส่งออก PDF / พิมพ์ (A4 แนวตั้ง)</button>
         </div>
         <p className="-mt-1 text-[11px] text-slate-500">กด “ส่งออก PDF” แล้วในหน้าต่างพิมพ์ให้เลือกเครื่องพิมพ์เป็น “บันทึกเป็น PDF” (Save as PDF) · ขนาดกระดาษ A4 แนวตั้งตั้งให้อัตโนมัติ</p>

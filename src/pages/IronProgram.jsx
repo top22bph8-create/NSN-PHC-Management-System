@@ -22,6 +22,7 @@ import AsmDaily from './ncd/AsmDaily';
 import IronReport from './ncd/IronReport';
 import IronLabel from './ncd/IronLabel';
 import IronRegister from './ncd/IronRegister';
+import IronVillageList from './ncd/IronVillageList';
 import { hasLast, randomVitals } from '../lib/ironVitals';
 import { JhcisModal } from './ncd/NcdTools';
 import { QmLoginButton, WatchStarter } from '../components/SyncNowButton';
@@ -143,7 +144,7 @@ function Ring({ pct, stroke, txt }) {
 
 // ภาพรวม: การ์ดสรุป + การ์ดรายหมู่บ้าน + ปุ่ม QR
 function Overview({ st, err, busy, load, villages, goRecord }) {
-  const [qrOpen, setQrOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false); const [printOpen, setPrintOpen] = useState(false); const [vl, setVl] = useState(null);
   const vName = (no) => (villages || []).find((x) => x.no === String(no))?.name || '';
   const rows = st ? Object.entries(st.villages).sort((a, b) => Number(a[0]) - Number(b[0])) : [];
   const sum = rows.reduce((a, [, c]) => ({ t: a.t + c.total, d: a.d + c.jh + c.appOnly }), { t: 0, d: 0 });
@@ -178,6 +179,10 @@ function Overview({ st, err, busy, load, villages, goRecord }) {
                   <div className="rounded-xl bg-emerald-50 py-2"><div className="text-[11px] font-semibold text-emerald-700">✅ ทำแล้ว</div><div className="text-xl font-extrabold tabular-nums text-emerald-700">{d}</div></div>
                   <div className="rounded-xl bg-rose-50 py-2"><div className="text-[11px] font-semibold text-rose-700">⏳ ยังไม่ทำ</div><div className="text-xl font-extrabold tabular-nums text-rose-700">{c.total - d}</div></div>
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button className="rounded-xl bg-emerald-50 px-2 py-2 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-100" onClick={() => setVl({ no, tab: 'recv' })}>✅ รับยาแล้ว ({d})</button>
+                  <button className="rounded-xl bg-rose-50 px-2 py-2 text-xs font-bold text-rose-800 ring-1 ring-rose-200 transition hover:bg-rose-100" onClick={() => setVl({ no, tab: 'rem' })}>⏳ ยังไม่รับ ({c.total - d})</button>
+                </div>
                 <button className={`w-full rounded-xl bg-gradient-to-r ${T.btn} px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-105`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก</button>
               </div>
             </div>); })}
@@ -185,6 +190,7 @@ function Overview({ st, err, busy, load, villages, goRecord }) {
       </>)}
       {printOpen && <PrintForms only={['iron']} records={rows || []} onClose={() => setPrintOpen(false)} />}
       {qrOpen && <QrModal villages={villages} onClose={() => setQrOpen(false)} />}
+      {vl && <IronVillageList no={vl.no} name={vName(vl.no)} initTab={vl.tab} onClose={() => setVl(null)} />}
     </div>
   );
 }

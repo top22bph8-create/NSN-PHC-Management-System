@@ -76,8 +76,8 @@ const ironForm = (d) => { const x = d || {}; return head('โครงการ 
 <div class="r2">${cb('Q3 (1 เดือน) ทุกข์ใจจนไม่อยากมีชีวิตอยู่', x.q3)}&emsp;<span class="small">(ถ้า Q1/Q2/Q3 มีข้อใดข้อหนึ่ง = ผิดปกติ ต้องส่งเจ้าหน้าที่ประเมิน 9Q/8Q)</span></div>
 <div class="r2"><b>ผลปกติ</b> ${cb('ตรวจเต้านมด้วยตนเอง ผลปกติ', x.breastNormal)} ${cb('ประเมิน 9Q/8Q ผลปกติ ไม่มีแนวโน้มฆ่าตัวตาย', x.mentalNormal)} ${cb('คัดกรองสารกำจัดศัตรูพืช ผลปกติ', x.pesticideNormal)}</div></div>
 <div class="sec"><div class="st">ยาเสริมธาตุเหล็กที่จ่าย</div>
-<div class="r2">Ferrous fumarate 200 มก. จำนวน <b>${esc(x.ferrousQty || 52)}</b> เม็ด — 1 เม็ด 3 ครั้ง หลังอาหาร เช้า-เที่ยง-เย็น ${cb('จ่ายแล้ว', false)}</div>
-<div class="small">โครงการนี้ 1 คน / ปีงบประมาณ / ครั้งเดียว — ตรวจชื่อกับรายชื่อ “ยังไม่ทำ” ของหมู่บ้านก่อน</div></div>` + counselSum(5, { ...x, counsel: [] }, d ? (x.q2a || x.q2b || x.q3 ? 'suspect' : 'normal') : ''); };
+<div class="r2">ยาเม็ดเสริมธาตุเหล็กและโฟลิก จำนวน <b>${esc(x.ferrousQty || 52)}</b> เม็ด/ปี — สัปดาห์ละ 1 เม็ด วันเดียวกันทุกสัปดาห์ หลังอาหารหรือก่อนนอน ${cb('จ่ายแล้ว', !!d)}</div>
+<div class="small">โครงการนี้ 1 คน / ปีงบประมาณ / ครั้งเดียว — ตรวจชื่อกับรายชื่อ “ยังไม่ทำ” ของหมู่บ้านก่อน</div></div>` + counselSum(5, { ...x, counsel: [], screenedBy: '' }, d ? (x.q2a || x.q2b || x.q3 ? 'suspect' : 'normal') : ''); };
 
 const ncdForm = (sex, grp, d) => {
   const sx = sex === 'M' ? 'ชาย' : 'หญิง'; const ag = grp === '15-34' ? '15–34 ปี' : '35–59 ปี';
