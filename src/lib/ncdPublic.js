@@ -15,6 +15,7 @@ export const jhcisStaffList = call('jhcisStaffList');
 export const ironAsmRoster = call('ironAsmRoster');
 export const ironAsmSubmit = call('ironAsmSubmit');
 export const ironTargetStatus = call('ironTargetStatus');
+export const hepTargetStatus = call('hepTargetStatus');
 
 // รหัสรายหมู่บ้าน = HMAC-SHA256(รหัสหลัก, 'ncd-v'+หมู่) 24 ตัวแรก (ต้องตรงกับ Cloud Function ncdVillageKey)
 export const villageKey = async (master, no, kind = 'ncd') => {

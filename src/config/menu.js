@@ -2,7 +2,7 @@ import {
   Home, Search, Inbox, Send, ScrollText, Wallet, Armchair, Package, Car, Activity, Users, Settings, CalendarDays, DatabaseBackup,
   ClipboardList, MapPinned, CalendarClock, Megaphone, ShoppingCart, FileSignature, HandCoins, Landmark, Receipt, FileStack,
   Award, KeyRound, Building2, Stethoscope, GraduationCap, HeartHandshake, Globe, Database, ClipboardCheck, Pill, ShieldPlus, IdCard, BadgeCheck, Store, Banknote, Calculator, ShieldCheck, FileBarChart, PersonStanding, Accessibility, Brain, Leaf, Ambulance, Droplets, CalendarCheck, BookOpenCheck, HeartPulse, BarChart3, FileCheck2, UserCheck, Biohazard, FolderOpen,
-  Star, MonitorSmartphone,
+  Star, MonitorSmartphone, FlaskConical,
 } from 'lucide-react';
 
 export const REGISTRY_LINKS = [
@@ -136,6 +136,7 @@ export const GROUPS = [
       { key: 'outbreak-forms', label: 'ตัวอย่างแบบฟอร์มรายงาน', path: '/outbreak/forms', icon: FolderOpen, ready: true, module: 'outbreak', tone: 'from-sky-500 to-indigo-500', desc: 'คลังไฟล์ Word/PDF แบบฟอร์มรายงานต่างๆ อัปโหลด ตั้งชื่อ เปิดดู และลบได้' },
       { key: 'ncd-screening', label: 'ระบบคัดกรองกลุ่มเสี่ยง NCD', path: '/ncd-screening', icon: HeartPulse, emoji: '🩺', ready: true, module: 'ncd-screening', tone: 'from-rose-500 to-red-600', desc: 'คัดกรองเบาหวาน/ความดันโลหิตสูง แยกเกณฑ์ 15–34 และ 35–59 ปี แปลผลอัตโนมัติ บันทึกบนมือถือได้' },
       { key: 'iron-program', label: 'โครงการ “สาวไทยแก้มแดง” ผู้หญิงไทยสุขภาพดี “ไร้ภาวะโลหิตจาง”', path: '/iron-program', icon: Pill, emoji: '🌸', ready: true, module: 'iron-program', tone: 'from-pink-500 to-rose-600', desc: 'หญิงไทย 13–45 ปี แจกยาเหล็ก+โฟลิก คัดกรอง NCD เป้าหมายรายหมู่บ้าน QR อสม. ส่งเข้า JHCIS' },
+      { key: 'hep-screening', label: 'คัดกรองไวรัสตับอักเสบ บี และ ซี (HBsAg / Anti-HCV)', path: '/hep-screening', icon: FlaskConical, emoji: '🧪', ready: true, module: 'hep-screening', tone: 'from-amber-500 to-orange-600', desc: 'ผู้เกิดก่อน พ.ศ. 2535 ตรวจครั้งเดียวตลอดชีวิต กดผลปกติ/ผิดปกติ แยก บี-ซี เปิดสิทธิ์ Authen และนำเข้า JHCIS อัตโนมัติ' },
       { key: 'disease', label: 'ส่งเสริมป้องกันควบคุมโรค', path: '/soon/disease', icon: Activity, ready: false },
     ],
   },

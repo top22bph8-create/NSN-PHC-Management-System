@@ -161,7 +161,7 @@ export default function NcdScreening() {
   const [authenOpen, setAuthenOpen] = useState(false); const [view, setView] = useState('all'); const [exportOpen, setExportOpen] = useState(false); const [jhcisOpen, setJhcisOpen] = useState(false); const [target, setTarget] = useState(null);
   const [st, setSt] = useState(null); const [rosterNo, setRosterNo] = useState(''); const [stTick, setStTick] = useState(0);
   useEffect(() => onSnapshot(doc(db, 'settings', 'ncdTargetSummary'), (d) => setTarget(d.exists() ? d.data() : null), () => setTarget(null)), []);
-  useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => deriveRow({ id: d.id, ...d.data() }))), () => setRows([])), []);
+  useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.filter((d) => d.data().program !== 'hep').map((d) => deriveRow({ id: d.id, ...d.data() }))), () => setRows([])), []);
   const loadSt = (v) => { setSt(null); ncdTargetStatus(v ? { v } : {}).then(setSt).catch(() => setSt({ villages: {}, people: [], error: true })); };
   useEffect(() => { loadSt(rosterNo); }, [rosterNo, stTick, rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => (rows || []).filter((r) => (!q || `${r.name} ${r.cid}`.includes(q.trim())) && (!fOv || r.overall === fOv) && (!fVil || r.villageNo === fVil) && (!fAge || r.ageGroup === fAge)).sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)) || String(a.name).localeCompare(String(b.name), 'th')), [rows, q, fOv, fVil, fAge]);
@@ -239,7 +239,7 @@ export default function NcdScreening() {
         <select aria-label="กรองหมู่บ้าน" className="input w-auto" value={fVil} onChange={(e) => setFVil(e.target.value)}><option value="">ทุกหมู่บ้าน</option>{(villages || []).map((v) => <option key={v.no} value={v.no}>ม.{v.no}</option>)}</select>
         <select aria-label="กรองกลุ่มอายุ" className="input w-auto" value={fAge} onChange={(e) => setFAge(e.target.value)}><option value="">ทุกกลุ่มอายุ</option><option value="15-34">15–34 ปี</option><option value="35-59">35–59 ปี</option><option value="60+">60 ปีขึ้นไป</option></select>
       </div>
-      {!list.length ? <EmptyState title="ยังไม่มีรายการคัดกรอง" hint="กด “คัดกรองรายใหม่” เพื่อเริ่มบันทึก" /> : <ScreenList list={list.filter((r) => r.program !== 'iron')} allRows={(rows || []).filter((r) => r.program !== 'iron')} villages={villages} onEdit={setForm} onDelete={setDel} onApprove={(r) => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' })} />}
+      {!list.length ? <EmptyState title="ยังไม่มีรายการคัดกรอง" hint="กด “คัดกรองรายใหม่” เพื่อเริ่มบันทึก" /> : <ScreenList list={list.filter((r) => (r.program !== 'iron' && r.program !== 'hep'))} allRows={(rows || []).filter((r) => (r.program !== 'iron' && r.program !== 'hep'))} villages={villages} onEdit={setForm} onDelete={setDel} onApprove={(r) => updateDoc(doc(db, 'ncdScreenings', r.id), { review: 'approved' })} />}
       {form && <ScreenWizard init={form} villages={villages} existing={rows} onClose={() => setForm(null)} onSaved={() => setForm(null)} />}
       {exportOpen && <ExportModal rows={rows} filtered={list} villages={villages} target={target} onClose={() => setExportOpen(false)} />}
       {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} onAuthen={() => { setJhcisOpen(false); setAuthenOpen(true); }} />}
@@ -247,7 +247,7 @@ export default function NcdScreening() {
       {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} />}
       {asmOpen && <AsmDaily rows={rows || []} onClose={() => setAsmOpen(false)} />}
       {pickOpen && <PickTodo villages={villages} defaultVillage={fVil} onClose={() => setPickOpen(false)} onManual={() => { setPickOpen(false); setForm({}); }} onPick={(init) => { setPickOpen(false); setForm(init); }} />}
-      {printOpen && <PrintForms records={list.filter((r) => r.program !== 'iron')} onClose={() => setPrintOpen(false)} />}
+      {printOpen && <PrintForms records={list.filter((r) => (r.program !== 'iron' && r.program !== 'hep'))} onClose={() => setPrintOpen(false)} />}
       {linkOpen && <AsmLinkModal villages={villages} onClose={() => setLinkOpen(false)} />}
       {del && <ConfirmDialog message={`ลบผลคัดกรองของ ${del.name}?`} onConfirm={remove} onCancel={() => setDel(null)} />}
     </div>

@@ -66,6 +66,7 @@ export const ACCESS = {
   survey: { read: ALL, write: ALL },
   'ncd-screening': { read: ALL, write: ALL },
   'iron-program': { read: ALL, write: ALL },
+  'hep-screening': { read: ALL, write: ALL },
   settings: { read: ['super_admin'], write: ['super_admin'] },
   backup: { read: ['super_admin'], write: ['super_admin'] },
   audit: { read: ['super_admin'], write: [] },
