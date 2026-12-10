@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
 import { normalizeRole } from '../../lib/roles';
+import ImportReports from './ImportReports';
 import SyncNowButton from '../../components/SyncNowButton';
 import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener, staffLabel } from '../../lib/jhcisStaff';
 import { CheckCircle2, ClipboardList, DatabaseZap, Download, FileSpreadsheet, FileText, MapPinned, Send, User } from 'lucide-react';
@@ -229,8 +230,8 @@ function ImportSummary({ rows }) {
     </div>
   );
 }
-export function JhcisModal({ rows, onClose, onAuthen, defaultName = '', forceScreener = false }) {
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [chk, setChk] = useState(false);
+export function JhcisModal({ rows, onClose, onAuthen, defaultName = '', forceScreener = false, villages }) {
+  const [rep, setRep] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [chk, setChk] = useState(false);
   const staff = useJhcisStaff(); const [scr, setScr] = useState(defaultName ? '' : lastScreener());
   // โครงการที่กำหนดเจ้าหน้าที่ให้บริการตายตัว (เช่น สาวไทยแก้มแดง) — หาจากรายชื่อผู้ใช้ JHCIS ตามชื่อ-สกุล
   const forced = useMemo(() => (defaultName ? findStaffByName(staff.all, defaultName) : null), [defaultName, staff.all]);
@@ -284,6 +285,8 @@ export function JhcisModal({ rows, onClose, onAuthen, defaultName = '', forceScr
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staffList} err={staff.err} def={forced?.username || staff.def} />
           {defaultName && (forced ? <p className="mt-1 text-xs text-emerald-700">ผู้ให้บริการที่จะลง JHCIS: {staffLabel(forced)} (กำหนดตามโครงการ)</p> : staff.all && <p className="mt-1 text-xs text-amber-800">ไม่พบ “{defaultName}” ในรายชื่อผู้ใช้ JHCIS — รัน staff-sync.bat ที่เครื่อง JHCIS หรือเลือกเจ้าหน้าที่เอง</p>)}</div><ScreenerDefaultButton /></div>
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
+        {doneAll > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3"><div className="min-w-0 flex-1"><div className="font-semibold text-indigo-900">📑 รายงานหลังนำเข้า JHCIS</div><div className="text-xs text-indigo-800">ผู้รับบริการวันนี้ · เปิดสิทธิ์และนำเข้าสำเร็จ · ผลคัดกรอง ปกติ/ผิดปกติ (พิมพ์/PDF/Excel)</div></div><button type="button" className="btn btn-primary !py-1.5 text-xs" onClick={() => setRep(true)}><FileText className="h-4 w-4" /> เปิดรายงาน</button></div>}
+        {rep && <ImportReports rows={rows} villages={villages} onClose={() => setRep(false)} />}
         <ImportSummary rows={rows} />
         <ImportAll rows={rows} defaultName={defaultName} pickSp={forceScreener ? sp : null} force={forceScreener} />
         <button type="button" className="btn btn-outline w-full" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง...' : `ส่งเข้าคิวอย่างเดียว (${toQueue.length + errs.length} รายการ) — ยังไม่ลงฐาน`}</button>
