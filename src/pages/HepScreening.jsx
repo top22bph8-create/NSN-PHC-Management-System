@@ -3,7 +3,7 @@
 // ใช้คิว Authen (QM smart) และคิวนำเข้า JHCIS ร่วมกับ NCD/สาวไทยแก้มแดง (แยกด้วย program='hep')
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp } from 'firebase/firestore';
-import { DatabaseZap, FileSpreadsheet, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { DatabaseZap, FileSpreadsheet, KeyRound, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { writeAudit } from '../lib/audit';
@@ -20,6 +20,7 @@ import AuthenQueue from './ncd/AuthenQueue';
 import HepReport, { HepVillageList, ageOf, resTxt } from './hep/HepReport';
 import { hasLast, randomVitals } from '../lib/ironVitals';
 import { JhcisModal } from './ncd/NcdTools';
+import HepRegister from './hep/HepRegister';
 import { QmLoginButton, WatchStarter } from '../components/SyncNowButton';
 import { searchPeople } from '../lib/personSearch';
 
@@ -222,7 +223,7 @@ function RecordTab({ st, load, villages, v, setV, onPick, onManual }) {
   );
 }
 
-const TB = ({ n, cls, onClick, children }) => <button type="button" onClick={onClick} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br ${cls} px-4 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-slate-800 shadow ring-1 ring-black/10">{n}</span>{children}</button>;
+const TB = ({ n, cls, onClick, children }) => <button type="button" onClick={onClick} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-br ${cls} px-4 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}>{n && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-slate-800 shadow ring-1 ring-black/10">{n}</span>}{children}</button>;
 const Grp = ({ title, c, children }) => <div className={`min-w-[15rem] max-w-full rounded-2xl bg-white p-3 shadow-sm ring-1 ${c[0]}`}><div className={`mb-2 flex items-center gap-2 text-sm font-extrabold ${c[1]}`}><span className={`h-4 w-1.5 rounded-full ${c[2]}`} />{title}</div><div className="flex flex-col items-stretch gap-2 [&>*]:w-full [&_a.btn]:w-full [&_a.btn]:justify-start [&>button]:justify-start">{children}</div></div>;
 
 export default function HepScreening() {
@@ -255,6 +256,7 @@ export default function HepScreening() {
           </Grp>
           <Grp title="รายงาน" c={['ring-emerald-200', 'text-emerald-800', 'bg-emerald-500']}>
             <TB n="⑥" cls="from-emerald-400 to-teal-500 text-white" onClick={() => setM('report')}><FileSpreadsheet className="h-5 w-5" /> รายงาน (วัน/หมู่บ้าน/ผิดปกติ/Excel/PDF)</TB>
+            <TB n="" cls="bg-white !text-slate-700 ring-1 ring-emerald-200" onClick={() => setM('register')}><Printer className="h-5 w-5" /> พิมพ์แบบฟอร์มลงชื่อ (รายชื่อ/เปล่า)</TB>
           </Grp>
         </div>
       </div>
@@ -280,8 +282,9 @@ export default function HepScreening() {
               {r.jhcis !== 'done' && <button className="ml-auto text-red-600" aria-label="ลบ" onClick={() => setDel(r)}><Trash2 className="h-4 w-4" /></button>}
             </div>); })}</div>)}
       </>)}
-      {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
-      {m === 'jhcis' && <JhcisModal forceScreener rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
+      {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} onImport={() => setM('jhcis')} />}
+      {m === 'jhcis' && <JhcisModal forceScreener villages={villages} rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
+      {m === 'register' && <HepRegister villages={villages} onClose={() => setM('')} />}
       {m === 'report' && <HepReport rows={rows || []} villages={villages} initDay onClose={() => setM('')} />}
       {form && <HepForm villages={villages} init={form} rows={rows} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
       {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'hep-screening', label: del.name }); setDel(null); load(v); }} />}

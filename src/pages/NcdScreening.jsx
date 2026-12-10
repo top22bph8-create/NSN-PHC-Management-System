@@ -244,7 +244,7 @@ export default function NcdScreening() {
       {exportOpen && <ExportModal rows={rows} filtered={list} villages={villages} target={target} onClose={() => setExportOpen(false)} />}
       {jhcisOpen && <JhcisModal rows={rows} onClose={() => setJhcisOpen(false)} onAuthen={() => { setJhcisOpen(false); setAuthenOpen(true); }} />}
       {rosterNo && <VillageRoster no={rosterNo} name={(villages || []).find((v) => v.no === rosterNo)?.name} st={st} rows={rows} onClose={() => setRosterNo('')} onRefresh={() => setStTick((n) => n + 1)} />}
-      {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} />}
+      {authenOpen && <AuthenQueue rows={rows} onClose={() => setAuthenOpen(false)} onImport={() => { setAuthenOpen(false); setJhcisOpen(true); }} />}
       {asmOpen && <AsmDaily rows={rows || []} onClose={() => setAsmOpen(false)} />}
       {pickOpen && <PickTodo villages={villages} defaultVillage={fVil} onClose={() => setPickOpen(false)} onManual={() => { setPickOpen(false); setForm({}); }} onPick={(init) => { setPickOpen(false); setForm(init); }} />}
       {printOpen && <PrintForms records={list.filter((r) => (r.program !== 'iron' && r.program !== 'hep'))} onClose={() => setPrintOpen(false)} />}

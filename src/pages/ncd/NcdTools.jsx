@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
 import { normalizeRole } from '../../lib/roles';
+import ImportReports from './ImportReports';
 import SyncNowButton from '../../components/SyncNowButton';
 import { ScreenerDefaultButton, ScreenerSelect, useJhcisStaff, lastScreener, rememberScreener, staffLabel } from '../../lib/jhcisStaff';
 import { CheckCircle2, ClipboardList, DatabaseZap, Download, FileSpreadsheet, FileText, MapPinned, Send, User } from 'lucide-react';
@@ -154,20 +155,21 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
 // ปุ่มเดียวทำครบ: ดึงรายชื่อเจ้าหน้าที่ + ส่งเข้าคิว + ลงฐาน JHCIS (NCD และโครงการสาวไทยแก้มแดง) · ตั้ง "นำเข้าอัตโนมัติ" ครั้งเดียวได้ — ไม่ต้องจำว่าต้องกดอะไร
 // หาผู้ใช้ JHCIS จากชื่อ-สกุลที่โครงการกำหนด (ไม่นับคำนำหน้า) — ใช้กับโครงการที่ลงเจ้าหน้าที่ผู้ให้บริการตายตัว
 const findStaffByName = (all, name) => { const t = String(name || '').replace(/^(นางสาว|น\.ส\.|นาง|นาย)\s*/, '').split(/\s+/).filter(Boolean); return t.length ? (all || []).find((x) => t.every((w) => String(x.name || x.personName || '').includes(w))) || null : null; };
-export function ImportAll({ rows, compact = false, defaultName = '' }) {
+export function ImportAll({ rows, compact = false, defaultName = '', pickSp = null, force = false }) {
   const staff = useJhcisStaff(); const { profile } = useAuth(); const isSuper = normalizeRole(profile?.role) === 'super_admin';
   const [auto, setAuto] = useState(null); const [aerr, setAerr] = useState('');
   useEffect(() => onSnapshot(doc(db, 'settings', 'ncdAuto'), (d) => setAuto(d.exists() ? d.data() : {}), () => setAuto({})), []);
   const fx = defaultName ? findStaffByName(staff.all, defaultName) : null;
-  const sp = fx || (defaultName ? null : (staff.list || []).find((x) => x.username === (lastScreener() || staff.def)) || (staff.list || []).find((x) => x.username === staff.def));
+  const sp = pickSp || fx || (defaultName ? null : (staff.list || []).find((x) => x.username === (lastScreener() || staff.def)) || (staff.list || []).find((x) => x.username === staff.def));
   const pend = rows.filter((r) => r.jhcis !== 'done');
   const toQueue = pend.filter((r) => r.jhcis !== 'queued' && (r.source !== 'asm' || r.review === 'approved'));
   const errs = pend.filter((r) => r.jhcis === 'error');
   const before = async () => {
     const todo = [...toQueue.filter((r) => r.jhcis !== 'error'), ...errs];
+    if (force) pend.filter((r) => r.jhcis === 'queued' && (r.source !== 'asm' || r.review === 'approved')).forEach((r) => todo.push(r)); // ที่อยู่ในคิวแต่ยังไม่ลงฐาน ก็เปลี่ยนผู้ให้บริการให้ด้วย
     for (let i = 0; i < todo.length; i += 400) {
       const b = writeBatch(db);
-      todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
+      todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && (force || !r.screener?.username)) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
       await b.commit();
     }
   };
@@ -228,8 +230,8 @@ function ImportSummary({ rows }) {
     </div>
   );
 }
-export function JhcisModal({ rows, onClose, onAuthen, defaultName = '' }) {
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [chk, setChk] = useState(false);
+export function JhcisModal({ rows, onClose, onAuthen, defaultName = '', forceScreener = false, villages }) {
+  const [rep, setRep] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [chk, setChk] = useState(false);
   const staff = useJhcisStaff(); const [scr, setScr] = useState(defaultName ? '' : lastScreener());
   // โครงการที่กำหนดเจ้าหน้าที่ให้บริการตายตัว (เช่น สาวไทยแก้มแดง) — หาจากรายชื่อผู้ใช้ JHCIS ตามชื่อ-สกุล
   const forced = useMemo(() => (defaultName ? findStaffByName(staff.all, defaultName) : null), [defaultName, staff.all]);
@@ -251,7 +253,7 @@ export function JhcisModal({ rows, onClose, onAuthen, defaultName = '' }) {
       const todo = [...toQueue, ...errs];
       for (let i = 0; i < todo.length; i += 400) {
         const b = writeBatch(db);
-        todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
+        todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && (forceScreener || !r.screener?.username)) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
         await b.commit();
       }
       if (sp && !defaultName) rememberScreener(sp.username);
@@ -263,7 +265,7 @@ export function JhcisModal({ rows, onClose, onAuthen, defaultName = '' }) {
     const todo = [...toQueue, ...errs];
     for (let i = 0; i < todo.length; i += 400) {
       const b = writeBatch(db);
-      todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && !r.screener?.username) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
+      todo.slice(i, i + 400).forEach((r) => { const u = { jhcis: 'queued', queuedAt: serverTimestamp(), jhcisError: deleteField() }; if (sp && (forceScreener || !r.screener?.username)) u.screener = { username: sp.username, name: sp.personName || sp.name || '', provider: sp.provider || '' }; b.update(doc(db, 'ncdScreenings', r.id), u); });
       await b.commit();
     }
     if (sp) rememberScreener(sp.username);
@@ -283,8 +285,10 @@ export function JhcisModal({ rows, onClose, onAuthen, defaultName = '' }) {
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><ScreenerSelect id="jh-screener" value={scr} onChange={setScr} list={staffList} err={staff.err} def={forced?.username || staff.def} />
           {defaultName && (forced ? <p className="mt-1 text-xs text-emerald-700">ผู้ให้บริการที่จะลง JHCIS: {staffLabel(forced)} (กำหนดตามโครงการ)</p> : staff.all && <p className="mt-1 text-xs text-amber-800">ไม่พบ “{defaultName}” ในรายชื่อผู้ใช้ JHCIS — รัน staff-sync.bat ที่เครื่อง JHCIS หรือเลือกเจ้าหน้าที่เอง</p>)}</div><ScreenerDefaultButton /></div>
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
+        {doneAll > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3"><div className="min-w-0 flex-1"><div className="font-semibold text-indigo-900">📑 รายงานหลังนำเข้า JHCIS</div><div className="text-xs text-indigo-800">ผู้รับบริการวันนี้ · เปิดสิทธิ์และนำเข้าสำเร็จ · ผลคัดกรอง ปกติ/ผิดปกติ (พิมพ์/PDF/Excel)</div></div><button type="button" className="btn btn-primary !py-1.5 text-xs" onClick={() => setRep(true)}><FileText className="h-4 w-4" /> เปิดรายงาน</button></div>}
+        {rep && <ImportReports rows={rows} villages={villages} onClose={() => setRep(false)} />}
         <ImportSummary rows={rows} />
-        <ImportAll rows={rows} defaultName={defaultName} />
+        <ImportAll rows={rows} defaultName={defaultName} pickSp={forceScreener ? sp : null} force={forceScreener} />
         <button type="button" className="btn btn-outline w-full" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง...' : `ส่งเข้าคิวอย่างเดียว (${toQueue.length + errs.length} รายการ) — ยังไม่ลงฐาน`}</button>
         {pending.length > 0 && (
           <div className="space-y-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">

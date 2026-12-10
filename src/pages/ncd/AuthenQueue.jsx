@@ -1,77 +1,170 @@
-// คิวขอเปิดสิทธิ์การรับบริการ (Authen) — อสม./เจ้าหน้าที่ติ๊ก "ขอเปิดสิทธิ์" ตอนบันทึกผลคัดกรอง แล้วรายการมาที่นี่
-// ระบบนี้ "ไม่ติดต่อ QM smart/สปสช. เอง" เจ้าหน้าที่ รพ.สต. ล็อกอิน QM smart ด้วยบัญชีตัวเอง ตรวจตัวตนผู้รับบริการ แล้วกดเปิดสิทธิ์เอง จากนั้นกลับมากด "เปิดสิทธิ์แล้ว"
-import { useMemo, useState } from 'react';
-import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { BadgeCheck, Copy, XCircle } from 'lucide-react';
+// คิวขอเปิดสิทธิ์การรับบริการ (Authen) ผ่าน QM smart — เลือกคนที่จะเปิดสิทธิ์ (ติ๊กรายคน/ทั้งหมด) กำหนดจำนวนสูงสุดต่อครั้ง
+// กดแล้วเครื่อง JHCIS (run-watch) เปิดสิทธิ์ทีละราย ตัวเลขบนหน้านี้นับสด สำเร็จแล้วย้ายไปช่อง "เปิดสิทธิ์สำเร็จ รอนำเข้า JHCIS"
+// ระบบนี้ไม่เก็บรหัสผ่าน QM — เจ้าหน้าที่ล็อกอิน QM smart บนเครื่อง JHCIS เอง
+import { useEffect, useMemo, useState } from 'react';
+import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { BadgeCheck, CheckCircle2, Copy, Loader2, Play, XCircle } from 'lucide-react';
 import { db } from '../../firebase';
 import { useAuth } from '../../context/AuthContext';
 import { writeAudit } from '../../lib/audit';
 import { fmtDate } from '../../lib/thai';
 import { Modal } from '../../components/ui';
-import SyncNowButton from '../../components/SyncNowButton';
+import { JhcisLinkStatus } from '../../components/SyncNowButton';
 
 const fmtCid = (c) => String(c || '').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5');
 const toD = (t) => (t?.toDate ? t.toDate() : t?.seconds ? new Date(t.seconds * 1000) : null);
 const tm = (t) => { const d = toD(t); return d ? d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : ''; };
-const ST = { requested: ['รอเปิดสิทธิ์', 'bg-amber-100 text-amber-800'], opened: ['เปิดสิทธิ์แล้ว', 'bg-emerald-100 text-emerald-800'], cancelled: ['ยกเลิก', 'bg-slate-200 text-slate-700'] };
+const ms = (t) => toD(t)?.getTime() || 0;
+const MAXKEY = 'nsn.authenMax';
+const validCid = (r) => /^\d{13}$/.test(String(r.cid || '').replace(/\D/g, ''));
+const byVillage = (a, b) => (Number(a.villageNo) || 999) - (Number(b.villageNo) || 999) || String(a.name || '').localeCompare(String(b.name || ''), 'th');
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export default function AuthenQueue({ rows, onClose }) {
+export default function AuthenQueue({ rows, onClose, onImport }) {
   const { profile } = useAuth();
   const [tab, setTab] = useState('requested'); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState('');
-  const all = useMemo(() => (rows || []).filter((r) => r.authen?.status), [rows]);
-  const cnt = useMemo(() => ({ requested: all.filter((r) => r.authen.status === 'requested').length, opened: all.filter((r) => r.authen.status === 'opened').length, cancelled: all.filter((r) => r.authen.status === 'cancelled').length }), [all]);
-  const list = useMemo(() => all.filter((r) => r.authen.status === tab).sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)) || String(a.name).localeCompare(String(b.name), 'th')), [all, tab]);
-  const todayStr = new Date().toDateString();
-  const autoToday = useMemo(() => all.filter((r) => r.authen.status === 'opened' && r.authen.auto && toD(r.authen.doneAt)?.toDateString() === todayStr).sort((a, b) => (toD(a.authen.doneAt) || 0) - (toD(b.authen.doneAt) || 0)), [all, todayStr]);
-  const failed = useMemo(() => all.filter((r) => r.authen.status === 'requested' && r.authen.qmError), [all]);
-  const reportText = () => `รายงานเปิดสิทธิ์ผ่าน QM วันนี้ (${autoToday.length} ราย)\n` + autoToday.map((r, i) => `${i + 1}. ${r.name} ม.${r.villageNo || '-'} ${fmtCid(r.cid)} ${tm(r.authen.doneAt)}`).join('\n');
+  const [sel, setSel] = useState(() => new Set()); const [q, setQ] = useState('');
+  const [max, setMax] = useState(() => { try { return Math.max(1, Math.min(100, Number(localStorage.getItem(MAXKEY)) || 20)); } catch { return 20; } });
+  const [req, setReq] = useState(null); const [watch, setWatch] = useState(null); const [now, setNow] = useState(Date.now());
+  useEffect(() => onSnapshot(doc(db, 'syncRequests', 'authenqm'), (s) => setReq(s.exists() ? s.data() : null), () => setReq(null)), []);
+  useEffect(() => onSnapshot(doc(db, 'settings', 'syncWatcher'), (s) => setWatch(s.exists() ? s.data() : null), () => setWatch(null)), []);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const who = profile?.name || profile?.email || '';
+  const all = useMemo(() => (rows || []).filter((r) => r.authen?.status), [rows]);
+  const waiting = useMemo(() => all.filter((r) => r.authen.status === 'requested').sort(byVillage), [all]);
+  const ready = useMemo(() => all.filter((r) => r.authen.status === 'opened' && r.jhcis !== 'done').sort((a, b) => ms(b.authen.doneAt) - ms(a.authen.doneAt)), [all]);
+  const imported = useMemo(() => all.filter((r) => r.authen.status === 'opened' && r.jhcis === 'done').sort((a, b) => ms(b.jhcisAt) - ms(a.jhcisAt)), [all]);
+  const cancelled = useMemo(() => all.filter((r) => r.authen.status === 'cancelled'), [all]);
+  const text = q.trim().toLowerCase();
+  const match = (r) => !text || String(r.name || '').toLowerCase().includes(text) || String(r.cid || '').includes(text.replace(/\D/g, '') || '§') || String(r.villageNo || '') === text;
+  const shown = useMemo(() => ({ requested: waiting.filter(match), ready: ready.filter(match), imported: imported.filter(match), cancelled: cancelled.filter(match) })[tab] || [], [tab, waiting, ready, imported, cancelled, text]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- ความคืบหน้าของรอบที่กำลังทำ ----
+  const runId = String(req?.runId || '');
+  const run = useMemo(() => (runId ? all.filter((r) => String(r.authen.pickRun || '') === runId) : []), [all, runId]);
+  const okN = run.filter((r) => r.authen.status === 'opened').length;
+  const badN = run.filter((r) => r.authen.status === 'requested' && r.authen.qmError).length;
+  const total = Number(req?.total) || run.length;
+  const reqAt = ms(req?.requestedAt);
+  const active = !!req && (req.status === 'pending' || req.status === 'running') && now - reqAt < 2 * 3600 * 1000 && !!runId;
+  const online = !!ms(watch?.lastSeenAt) && now - ms(watch.lastSeenAt) < 90 * 1000;
+  const elapsed = reqAt ? Math.max(0, Math.round((now - reqAt) / 1000)) : 0;
+  const finishedToday = !!req && !active && !!runId && toD(req.finishedAt || req.requestedAt)?.toDateString() === new Date().toDateString();
+
+  const selValid = waiting.filter((r) => sel.has(r.id) && validCid(r));
+  const willDo = Math.min(selValid.length, max);
+  const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const selectable = shown.filter(validCid);
+  const allShownSel = tab === 'requested' && selectable.length > 0 && selectable.every((r) => sel.has(r.id));
+  const setMaxSave = (v) => { const n = Math.max(1, Math.min(100, Number(v) || 1)); setMax(n); try { localStorage.setItem(MAXKEY, String(n)); } catch { /* ไม่เป็นไร */ } };
   const copy = async (t, label) => { try { await navigator.clipboard.writeText(String(t)); setMsg(`คัดลอก${label}แล้ว`); } catch { setMsg('คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง'); } };
+
+  const start = async () => {
+    const picked = waiting.filter((r) => sel.has(r.id) && validCid(r)).slice(0, max); if (!picked.length) return;
+    setBusy('run'); setMsg('');
+    try {
+      const rid = String(Date.now()); const ids = new Set(picked.map((r) => r.id));
+      const upd = waiting.filter((r) => ids.has(r.id) || r.authen.pickRun);
+      for (let i = 0; i < upd.length; i += 400) {
+        const b = writeBatch(db);
+        upd.slice(i, i + 400).forEach((r) => b.update(doc(db, 'ncdScreenings', r.id), ids.has(r.id) ? { 'authen.pickRun': rid, 'authen.qmError': deleteField() } : { 'authen.pickRun': deleteField() }));
+        await b.commit();
+      }
+      await setDoc(doc(db, 'syncRequests', 'authenqm'), { status: 'pending', requestedAt: serverTimestamp(), requestedBy: profile?.email || '', message: '', kind: 'authenqm', runId: rid, total: picked.length });
+      setSel(new Set()); setMsg(`ส่งคำสั่งเปิดสิทธิ์ ${picked.length} ราย แล้ว — รอเครื่อง JHCIS เริ่มทำงาน`);
+    } catch (e) { setMsg('ส่งคำสั่งไม่สำเร็จ: ' + (e.code || e.message)); } finally { setBusy(''); }
+  };
   const mark = async (r, status) => {
     setBusy(r.id);
     try {
       await updateDoc(doc(db, 'ncdScreenings', r.id), { 'authen.status': status, 'authen.doneBy': who, 'authen.doneAt': serverTimestamp() });
-      await writeAudit({ action: 'update', module: 'ncd-screening', docId: r.id, label: `Authen ${status === 'opened' ? 'เปิดสิทธิ์แล้ว' : 'ยกเลิก'}: ${r.name}` });
+      await writeAudit({ action: 'update', module: 'ncd-screening', docId: r.id, label: `Authen ${status === 'opened' ? 'เปิดสิทธิ์แล้ว (เอง)' : 'ยกเลิก'}: ${r.name}` });
     } catch (e) { setMsg(e.message || 'บันทึกไม่สำเร็จ'); } finally { setBusy(''); }
   };
+  const TABS = [['requested', 'รอเปิดสิทธิ์', waiting.length, 'amber'], ['ready', 'เปิดสิทธิ์สำเร็จ รอนำเข้า JHCIS', ready.length, 'emerald'], ['imported', 'นำเข้า JHCIS แล้ว', imported.length, 'sky'], ['cancelled', 'ยกเลิก', cancelled.length, 'slate']];
+  const tone = { amber: 'bg-amber-500', emerald: 'bg-emerald-500', sky: 'bg-sky-500', slate: 'bg-slate-500' };
+
   return (
-    <Modal title="คิวขอเปิดสิทธิ์การรับบริการ (Authen)" onClose={onClose} footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
+    <Modal title="เปิดสิทธิ์ Authen ผ่าน QM smart" wide onClose={onClose} footer={<button className="btn btn-outline" onClick={onClose}>ปิด</button>}>
       <div className="space-y-3 text-sm">
-        <p className="rounded-xl bg-sky-50 p-3 text-xs text-sky-900 ring-1 ring-sky-200">กดปุ่มสีเขียวด้านล่างให้เครื่อง JHCIS เปิดสิทธิ์ Authen ผ่าน QM smart ให้อัตโนมัติ ผลจะขึ้นใน “รายงานวันนี้” จากนั้นนำเข้า JHCIS และปิดสิทธิ์ต่อ ถ้าทำที่ QM smart เองให้กด “เปิดสิทธิ์เองแล้ว”</p>
-        {cnt.requested > 0 && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-            <SyncNowButton kinds={['authenqm']} label={`ให้เครื่อง JHCIS เปิดสิทธิ์ผ่าน QM smart (${cnt.requested} รายการ)`} doneText="เปิดสิทธิ์ผ่าน QM ล่าสุด" />
-            <p className="mt-1 text-xs text-slate-600">เครื่อง JHCIS จะเปิด QM smart (บัญชีที่เจ้าหน้าที่ล็อกอินไว้ ระบบนี้ไม่เก็บรหัสผ่าน) ใส่เลขบัตรทีละราย กดค้นหา และกด “เปิดสิทธิ์ Authen” ครั้งเดียวต่อราย แล้วบันทึกผลกลับในคิวนี้ (ไม่ต้องกรอกเลขรหัส) ราย/ช่องที่ไม่มีเบอร์โทรจะถูกข้ามให้ดำเนินการเอง</p>
+        {/* แถบสถานะขณะดำเนินการ */}
+        {active && (
+          <div className="overflow-hidden rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-white to-indigo-50 p-3 shadow-sm" role="status" aria-live="polite">
+            <div className="flex flex-wrap items-center gap-3">
+              <Loader2 className="h-6 w-6 animate-spin text-sky-600" />
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-sky-900">{req.status === 'running' ? 'กำลังดำเนินการเปิดสิทธิ์ผ่าน QM…' : 'รอเครื่อง JHCIS รับคำสั่ง…'}</div>
+                <div className="text-xs text-slate-600">{req.status === 'running' ? 'เบราว์เซอร์ QM จะเปิดที่เครื่อง JHCIS ห้ามปิดหน้าต่างจนกว่าจะเสร็จ' : online ? 'เครื่อง JHCIS เชื่อมต่ออยู่ กำลังเริ่มงาน' : 'ยังไม่พบสัญญาณจากเครื่อง JHCIS — ตรวจว่า run-watch เปิดอยู่'} · ผ่านไป {mmss(elapsed)} นาที</div>
+              </div>
+              <div className="text-right"><div className="text-3xl font-black tabular-nums text-sky-700 transition-all"><span key={okN} className="inline-block animate-pulse">{okN}</span><span className="text-xl text-slate-400"> / {total}</span></div><div className="text-xs font-semibold text-slate-500">ดำเนินการสำเร็จแล้ว (ราย)</div></div>
+            </div>
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-white ring-1 ring-sky-200"><div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-500" style={{ width: `${total ? Math.min(100, ((okN + badN) / total) * 100) : 0}%` }} /></div>
+            {badN > 0 && <div className="mt-1 text-xs font-semibold text-amber-700">ไม่สำเร็จ/ข้าม {badN} ราย (ดูเหตุผลในรายการรอเปิดสิทธิ์)</div>}
           </div>
         )}
-        <div className="rounded-xl border border-sky-200 bg-white p-3">
-          <div className="flex flex-wrap items-center gap-2"><b className="text-sky-900">รายงานวันนี้: เปิดสิทธิ์ผ่าน QM แล้ว {autoToday.length} ราย</b>{!!autoToday.length && <button type="button" className="btn btn-outline !px-2 !py-1 text-xs" onClick={() => copy(reportText(), 'รายงาน')}><Copy className="h-3 w-3" /> คัดลอกรายชื่อ</button>}</div>
-          {autoToday.length ? <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-xs text-slate-700">{autoToday.map((r) => <li key={r.id}><b>{r.name}</b> ม.{r.villageNo || '-'} · <span className="font-mono">{fmtCid(r.cid)}</span> · {tm(r.authen.doneAt)}</li>)}</ol> : <p className="mt-1 text-xs text-slate-500">ยังไม่มีรายการที่เปิดสิทธิ์อัตโนมัติวันนี้</p>}
-          {!!autoToday.length && <p className="mt-2 text-xs text-emerald-800">รายชื่อเหล่านี้เปิดสิทธิ์แล้ว → ไปกด “นำเข้า JHCIS” แล้วปิดสิทธิ์ (EndPoint) ต่อได้</p>}
-          {!!failed.length && <div className="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-700"><b>ไม่สำเร็จ/ถูกข้าม {failed.length} ราย (ต้องทำเอง):</b><ul className="mt-1 list-disc pl-4">{failed.map((r) => <li key={r.id}>{r.name} — {r.authen.qmError}</li>)}</ul></div>}
+        {/* แถบผลหลังทำเสร็จ */}
+        {!active && finishedToday && run.length > 0 && (okN > 0 || badN > 0) && (
+          <div className="space-y-2">
+            {okN > 0 && <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-3"><CheckCircle2 className="h-7 w-7 text-emerald-600" /><div className="min-w-0 flex-1"><div className="font-bold text-emerald-900">Authen สำเร็จ {okN} ราย — รอนำเข้า JHCIS</div><div className="text-xs text-emerald-800">รายชื่ออยู่ในช่อง “เปิดสิทธิ์สำเร็จ รอนำเข้า JHCIS” แล้ว</div></div><button type="button" className="btn btn-outline !py-1 text-xs" onClick={() => setTab('ready')}>ดูรายชื่อ</button>{onImport && <button type="button" className="btn btn-primary !py-1 text-xs" onClick={onImport}>ไปนำเข้า JHCIS</button>}</div>}
+            {badN > 0 && <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><b>ยังไม่ได้เปิดสิทธิ์ {badN} ราย</b> — ติ๊กเลือกในช่อง “รอเปิดสิทธิ์” แล้วกดเปิดสิทธิ์ต่อได้ (หรือเปิดเองที่ QM แล้วกด “เปิดสิทธิ์เองแล้ว”)</div>}
+          </div>
+        )}
+        {req?.status === 'failed' && !active && <div className="rounded-xl bg-red-50 p-2 text-xs text-red-700">❌ ครั้งล่าสุดไม่สำเร็จ: {req.message || 'ดูไฟล์ sync.log บนเครื่อง JHCIS'} — ถ้าเป็นเรื่องหลุดจากระบบ QM ให้กดปุ่ม “ล็อกอิน QM smart” ในหน้าหลักแล้วทำใหม่</div>}
+
+        <div role="tablist" className="flex flex-wrap gap-2">
+          {TABS.map(([k, t, n, c]) => <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ring-1 transition ${tab === k ? 'bg-white text-slate-900 shadow ring-slate-300' : 'bg-slate-50 text-slate-600 ring-transparent hover:bg-white'}`}><span className={`grid min-w-6 place-items-center rounded-full px-1.5 py-0.5 text-[11px] text-white ${tone[c]}`}>{n}</span>{t}</button>)}
+          <span className="ml-auto self-center"><JhcisLinkStatus watch={watch} now={now} /></span>
         </div>
-        <div role="tablist" className="inline-flex rounded-xl bg-slate-100 p-1">
-          {['requested', 'opened', 'cancelled'].map((k) => <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === k ? 'bg-white text-rose-700 shadow' : 'text-slate-600'}`}>{ST[k][0]} ({cnt[k]})</button>)}
-        </div>
-        {!list.length && <div className="rounded-xl bg-slate-100 p-4 text-center text-slate-500">ไม่มีรายการ</div>}
-        <ul className="space-y-2">
-          {list.map((r) => (
-            <li key={r.id} className="rounded-xl border p-3">
-              <div className="flex flex-wrap items-center gap-2"><b>{r.name}</b><span className={`rounded-full px-2 py-0.5 text-xs ${ST[r.authen.status][1]}`}>{ST[r.authen.status][0]}</span></div>
-              <div className="text-xs text-slate-600">ม.{r.villageNo || '-'} · รับบริการ {fmtDate(r.screenDate)} · ขอโดย {r.authen.requestedBy || r.screenedBy || '-'}{r.authen.doneBy ? ` · ดำเนินการโดย ${r.authen.doneBy}` : ''}</div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button type="button" className="btn btn-outline !px-2 !py-1 font-mono text-xs" onClick={() => copy(r.cid, 'เลขบัตร')}><Copy className="h-3 w-3" /> {fmtCid(r.cid) || 'ไม่มีเลขบัตร'}</button>
-                <button type="button" className="btn btn-outline !px-2 !py-1 font-mono text-xs" onClick={() => copy(String(r.authen.phone || r.phone || '').replace(/\D/g, ''), 'เบอร์โทร')}><Copy className="h-3 w-3" /> {r.authen.phone || r.phone || 'ไม่มีเบอร์'}</button>
-                {r.authen.status === 'opened' && r.authen.auto && <span className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">เปิดผ่าน QM อัตโนมัติ {tm(r.authen.doneAt)}</span>}
-                {r.authen.status === 'requested' && r.authen.qmError && <span className="rounded bg-red-50 px-2 py-1 text-xs text-red-700">QM: {r.authen.qmError}</span>}
-                {r.authen.status === 'requested' && <>
-                  <button type="button" disabled={busy === r.id} className="btn btn-primary !py-1 text-xs" onClick={() => mark(r, 'opened')}><BadgeCheck className="h-4 w-4" /> เปิดสิทธิ์เองแล้ว</button>
-                  <button type="button" disabled={busy === r.id} className="btn btn-outline !py-1 text-xs text-red-600" onClick={() => mark(r, 'cancelled')}><XCircle className="h-4 w-4" /> ยกเลิกคำขอ</button>
-                </>}
-              </div>
-            </li>
-          ))}
+
+        {tab === 'requested' && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-xs font-semibold text-slate-700">จำนวนสูงสุดต่อครั้ง
+                <div className="mt-1 flex items-center gap-1"><input type="number" min="1" max="100" value={max} onChange={(e) => setMaxSave(e.target.value)} className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />{[10, 20, 50, 100].map((n) => <button key={n} type="button" onClick={() => setMaxSave(n)} className={`rounded-lg px-2 py-1.5 text-xs font-bold ring-1 ${max === n ? 'bg-sky-600 text-white ring-sky-600' : 'bg-white text-slate-600 ring-slate-200'}`}>{n}</button>)}</div>
+              </label>
+              <label className="min-w-40 flex-1 text-xs font-semibold text-slate-700">ค้นหา (ชื่อ / เลขบัตร / เลขหมู่)<input value={q} onChange={(e) => setQ(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" placeholder="พิมพ์เพื่อกรอง" /></label>
+              <button type="button" disabled={active || busy === 'run' || !willDo} onClick={start} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2.5 text-sm font-bold text-white shadow disabled:opacity-50">{busy === 'run' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} เปิดสิทธิ์ที่เลือก {willDo ? `(${willDo} ราย)` : ''}</button>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+              <label className="inline-flex cursor-pointer items-center gap-2 font-semibold"><input type="checkbox" className="h-4 w-4" checked={allShownSel} onChange={(e) => setSel((s) => { const n = new Set(s); selectable.forEach((r) => (e.target.checked ? n.add(r.id) : n.delete(r.id))); return n; })} /> เลือกทั้งหมดที่แสดง ({selectable.length})</label>
+              <button type="button" className="text-sky-700 underline" onClick={() => setSel(new Set(selectable.slice(0, max).map((r) => r.id)))}>เลือก {Math.min(max, selectable.length)} คนแรก</button>
+              <button type="button" className="text-sky-700 underline" onClick={() => setSel(new Set())}>ล้างที่เลือก</button>
+              <span className="text-slate-600">เลือกแล้ว <b>{selValid.length}</b> คน{selValid.length > max ? <> · <b className="text-amber-700">รอบนี้ทำ {max} คนแรกตามลำดับรายการ</b> (ที่เหลือกดทำต่อได้)</> : null}</span>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">เครื่อง JHCIS จะเปิด QM smart (บัญชีที่เจ้าหน้าที่ล็อกอินไว้) ใส่เลขบัตรทีละราย กด “เปิดสิทธิ์ Authen” ครั้งเดียวต่อราย รายที่ไม่มีเบอร์โทรจะถูกข้ามให้ทำเอง</p>
+          </div>
+        )}
+
+        {!shown.length && <div className="rounded-xl bg-slate-100 p-4 text-center text-slate-500">ไม่มีรายการ</div>}
+        {tab === 'ready' && shown.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-2 text-xs text-emerald-900 ring-1 ring-emerald-200"><BadgeCheck className="h-4 w-4" /> เปิดสิทธิ์สำเร็จ {ready.length} ราย รอนำเข้า JHCIS {onImport && <button type="button" className="btn btn-primary !ml-auto !py-1 text-xs" onClick={onImport}>ไปนำเข้า JHCIS</button>}<button type="button" className="btn btn-outline !py-1 text-xs" onClick={() => copy(`เปิดสิทธิ์สำเร็จรอนำเข้า JHCIS (${ready.length} ราย)\n` + ready.map((r, i) => `${i + 1}. ${r.name} ม.${r.villageNo || '-'} ${fmtCid(r.cid)} ${tm(r.authen.doneAt)}`).join('\n'), 'รายชื่อ')}><Copy className="h-3 w-3" /> คัดลอกรายชื่อ</button></div>}
+        <ul className="space-y-1.5">
+          {shown.slice(0, 300).map((r) => {
+            const a = r.authen; const ok = validCid(r); const picked = sel.has(r.id); const inRun = active && String(a.pickRun || '') === runId;
+            return (
+              <li key={r.id} className={`rounded-xl border p-2.5 ${tab === 'requested' ? (picked ? 'border-emerald-300 bg-emerald-50/60' : 'bg-white') : 'bg-white'} ${inRun ? 'ring-2 ring-sky-300' : ''}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  {tab === 'requested' && <input type="checkbox" className="h-5 w-5 shrink-0" checked={picked} disabled={!ok || active} onChange={() => toggle(r.id)} aria-label={`เลือก ${r.name}`} />}
+                  <b>{r.name}</b><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">หมู่ {r.villageNo || '-'}</span>
+                  <span className="font-mono text-xs text-slate-500">{fmtCid(r.cid) || 'ไม่มีเลขบัตร'}</span>
+                  {inRun && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">อยู่ในรอบที่กำลังทำ</span>}
+                  {tab === 'requested' && !ok && <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">ไม่มีเลขบัตร 13 หลัก</span>}
+                  {tab === 'requested' && ok && !(a.phone || r.phone) && <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-800">ไม่มีเบอร์โทร</span>}
+                  {a.qmError && a.status === 'requested' && <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">QM: {a.qmError}</span>}
+                  {a.status === 'opened' && <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800">เปิดสิทธิ์ {a.auto ? 'ผ่าน QM อัตโนมัติ' : `โดย ${a.doneBy || '-'}`} {tm(a.doneAt)}</span>}
+                  {r.jhcis === 'done' && <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-800">นำเข้า JHCIS {tm(r.jhcisAt)}</span>}
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 pl-0 text-xs text-slate-500">
+                  <span>รับบริการ {fmtDate(r.screenDate)} · ขอโดย {a.requestedBy || r.screenedBy || '-'} · โทร {a.phone || r.phone || '-'}</span>
+                  {tab === 'requested' && <span className="ml-auto inline-flex gap-1.5">
+                    <button type="button" disabled={busy === r.id || active} className="rounded-lg bg-white px-2 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50" onClick={() => mark(r, 'opened')}>เปิดสิทธิ์เองแล้ว</button>
+                    <button type="button" disabled={busy === r.id || active} className="rounded-lg bg-white px-2 py-1 font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50" onClick={() => mark(r, 'cancelled')}><XCircle className="mr-0.5 inline h-3.5 w-3.5" />ยกเลิก</button>
+                    <button type="button" className="rounded-lg bg-white px-2 py-1 font-mono text-slate-600 ring-1 ring-slate-200" onClick={() => copy(r.cid, 'เลขบัตร')}><Copy className="inline h-3 w-3" /></button>
+                  </span>}
+                </div>
+              </li>);
+          })}
         </ul>
+        {shown.length > 300 && <div className="text-xs text-slate-500">แสดง 300 รายการแรก จาก {shown.length} (ใช้ช่องค้นหาเพื่อกรอง)</div>}
         {msg && <div className="text-xs text-slate-600" role="status">{msg}</div>}
       </div>
     </Modal>

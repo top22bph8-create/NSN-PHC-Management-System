@@ -316,7 +316,7 @@ export default function IronProgram() {
       {m === 'qr' && <QrModal villages={villages} onClose={() => setM('')} />}
       {m === 'print' && <PrintForms only={['iron']} records={rows || []} onClose={() => setM('')} />}
       {m === 'asm' && <AsmDaily rows={rows || []} onClose={() => setM('')} />}
-      {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
+      {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} onImport={() => setM('jhcis')} />}
       {m === 'jhcis' && <JhcisModal defaultName="สุกัญญา สมสวัสดิ์" rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
       {m === 'register' && <IronRegister villages={villages} onClose={() => setM('')} />}
       {m === 'label' && <IronLabel onClose={() => setM('')} />}
