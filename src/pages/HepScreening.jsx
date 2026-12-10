@@ -31,20 +31,21 @@ const B = 'inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.
 const BTN_P = `${B} bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:brightness-105`;
 const BTN_O = `${B} bg-white text-orange-700 ring-1 ring-orange-200 hover:bg-orange-50`;
 const VTONE = [
-  { emoji: '🏡', head: 'from-amber-100 to-orange-50', ring: 'ring-amber-200', txt: 'text-amber-800', sub: 'text-amber-600', stroke: '#d97706', btn: 'from-amber-500 to-orange-500' },
-  { emoji: '🌳', head: 'from-emerald-100 to-green-50', ring: 'ring-emerald-200', txt: 'text-emerald-800', sub: 'text-emerald-600', stroke: '#059669', btn: 'from-emerald-500 to-green-600' },
-  { emoji: '🌾', head: 'from-yellow-100 to-lime-50', ring: 'ring-yellow-200', txt: 'text-yellow-800', sub: 'text-yellow-600', stroke: '#ca8a04', btn: 'from-yellow-500 to-amber-500' },
-  { emoji: '🏞️', head: 'from-sky-100 to-cyan-50', ring: 'ring-sky-200', txt: 'text-sky-800', sub: 'text-sky-600', stroke: '#0284c7', btn: 'from-sky-500 to-blue-600' },
-  { emoji: '🌻', head: 'from-orange-100 to-amber-50', ring: 'ring-orange-200', txt: 'text-orange-800', sub: 'text-orange-600', stroke: '#ea580c', btn: 'from-orange-500 to-red-500' },
-  { emoji: '🪻', head: 'from-violet-100 to-purple-50', ring: 'ring-violet-200', txt: 'text-violet-800', sub: 'text-violet-600', stroke: '#7c3aed', btn: 'from-violet-500 to-purple-600' },
-  { emoji: '🌿', head: 'from-teal-100 to-lime-50', ring: 'ring-teal-200', txt: 'text-teal-800', sub: 'text-teal-600', stroke: '#0d9488', btn: 'from-teal-500 to-emerald-600' },
-  { emoji: '🌺', head: 'from-rose-100 to-pink-50', ring: 'ring-rose-200', txt: 'text-rose-800', sub: 'text-rose-600', stroke: '#e11d48', btn: 'from-rose-500 to-pink-600' },
+  { emoji: '🏡', head: 'from-orange-500 to-amber-500', border: 'border-orange-500', soft: 'bg-orange-50', txt: 'text-orange-700', stroke: '#ea580c', btn: 'from-orange-500 to-amber-500' },
+  { emoji: '🌳', head: 'from-emerald-600 to-green-500', border: 'border-emerald-600', soft: 'bg-emerald-50', txt: 'text-emerald-700', stroke: '#059669', btn: 'from-emerald-600 to-green-500' },
+  { emoji: '🌊', head: 'from-sky-600 to-cyan-500', border: 'border-sky-600', soft: 'bg-sky-50', txt: 'text-sky-700', stroke: '#0284c7', btn: 'from-sky-600 to-cyan-500' },
+  { emoji: '🪻', head: 'from-violet-600 to-purple-500', border: 'border-violet-600', soft: 'bg-violet-50', txt: 'text-violet-700', stroke: '#7c3aed', btn: 'from-violet-600 to-purple-500' },
+  { emoji: '🌺', head: 'from-rose-600 to-pink-500', border: 'border-rose-600', soft: 'bg-rose-50', txt: 'text-rose-700', stroke: '#e11d48', btn: 'from-rose-600 to-pink-500' },
+  { emoji: '🌻', head: 'from-yellow-500 to-lime-500', border: 'border-yellow-500', soft: 'bg-yellow-50', txt: 'text-yellow-700', stroke: '#ca8a04', btn: 'from-yellow-500 to-lime-500' },
+  { emoji: '🌿', head: 'from-teal-600 to-cyan-600', border: 'border-teal-600', soft: 'bg-teal-50', txt: 'text-teal-700', stroke: '#0d9488', btn: 'from-teal-600 to-cyan-600' },
+  { emoji: '🍇', head: 'from-fuchsia-600 to-pink-600', border: 'border-fuchsia-600', soft: 'bg-fuchsia-50', txt: 'text-fuchsia-700', stroke: '#c026d3', btn: 'from-fuchsia-600 to-pink-600' },
+  { emoji: '🏔️', head: 'from-indigo-600 to-blue-500', border: 'border-indigo-600', soft: 'bg-indigo-50', txt: 'text-indigo-700', stroke: '#4f46e5', btn: 'from-indigo-600 to-blue-500' },
 ];
 function Ring({ pct, stroke, txt }) {
   const r = 18; const C = 2 * Math.PI * r; const v = Math.min(100, pct);
   return <div className="relative h-14 w-14 shrink-0"><svg viewBox="0 0 44 44" className="h-14 w-14 -rotate-90"><circle cx="22" cy="22" r={r} fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="5" /><circle cx="22" cy="22" r={r} fill="none" stroke={stroke} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(C * v) / 100} ${C}`} /></svg><span className={`absolute inset-0 grid place-items-center text-xs font-extrabold ${txt}`}>{pct}%</span></div>;
 }
-const MiniBar = ({ label, n, t, color }) => <div><div className="flex justify-between text-[11px] font-semibold text-slate-600"><span>{label}</span><span className="tabular-nums">{n}/{t}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${color}`} style={{ width: `${t ? Math.min(100, (n / t) * 100) : 0}%`, minWidth: n ? '5px' : 0 }} /></div></div>;
+const MiniBar = ({ label, n, t, color }) => <div><div className="flex justify-between text-xs font-bold text-slate-700"><span>{label}</span><span className="tabular-nums">{n}/{t}</span></div><div className="h-3 overflow-hidden rounded-full bg-white ring-1 ring-slate-200"><div className={`h-full rounded-full ${color}`} style={{ width: `${t ? Math.min(100, (n / t) * 100) : 0}%`, minWidth: n ? '5px' : 0 }} /></div></div>;
 
 // ปุ่มเลือกผลตรวจ: ปกติ (0.0) / ผิดปกติ (1.0) — กดแล้วระบบเติมค่าแล็บให้
 function ResPick({ title, code, value, onChange, locked }) {
@@ -149,29 +150,31 @@ function Overview({ st, err, busy, load, villages, goRecord, rows }) {
       {err && <div role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{err}</div>}
       {!st ? <Spinner /> : !vrows.length ? <EmptyState title="ยังไม่มีรายชื่อกลุ่มเป้าหมาย" hint="ให้เครื่อง JHCIS รัน hep-targets.bat เพื่อส่งรายชื่อผู้เกิดก่อน พ.ศ. 2535 รายหมู่บ้าน" /> : (<>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[['เป้าหมายทั้งหมด', S.t, '🎯', 'from-amber-50 to-orange-50 text-amber-800'], ['ตรวจ บี แล้ว', S.b, '🧪', 'from-sky-50 to-cyan-50 text-sky-800'], ['ตรวจ ซี แล้ว', S.c, '🧫', 'from-violet-50 to-purple-50 text-violet-800'], ['ครบทั้งคู่', `${S.both} (${pct}%)`, '✅', 'from-emerald-50 to-teal-50 text-emerald-800'], ['ผลผิดปกติ (แอป)', abn, '⚠️', 'from-red-50 to-rose-50 text-red-700']].map(([t, n, e, c]) => (
-            <div key={t} className={`rounded-2xl bg-gradient-to-br ${c} p-4 shadow-sm ring-1 ring-black/5`}><div className="text-2xl">{e}</div><div className="text-2xl font-extrabold">{n}</div><div className="text-xs font-medium opacity-80">{t}</div></div>))}
+          {[['เป้าหมายทั้งหมด', S.t, '🎯', 'from-amber-400 to-orange-500 text-white'], ['ตรวจ บี แล้ว', S.b, '🧪', 'from-sky-500 to-cyan-500 text-white'], ['ตรวจ ซี แล้ว', S.c, '🧫', 'from-violet-500 to-purple-600 text-white'], ['ครบทั้งคู่', `${S.both} (${pct}%)`, '✅', 'from-emerald-500 to-teal-500 text-white'], ['ผลผิดปกติ (แอป)', abn, '⚠️', 'from-rose-500 to-red-500 text-white']].map(([t, n, e, c]) => (
+            <div key={t} className={`rounded-2xl bg-gradient-to-br ${c} p-4 shadow-sm ring-1 ring-black/5`}><div className="text-2xl">{e}</div><div className="text-3xl font-black">{n}</div><div className="text-xs font-semibold opacity-90">{t}</div></div>))}
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {vrows.map(([no, c]) => { const b = c.bJh + c.bApp; const cc = c.cJh + c.cApp; const p = c.total ? Math.round((c.both / c.total) * 100) : 0; const T = VTONE[Number(no) % VTONE.length]; return (
-            <div key={no} className={`overflow-hidden rounded-3xl bg-white shadow-md ring-1 ${T.ring} transition hover:-translate-y-0.5 hover:shadow-lg`}>
-              <div className={`flex items-center gap-3 bg-gradient-to-r ${T.head} px-4 py-3`}>
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/80 text-3xl shadow-sm">{T.emoji}</span>
-                <div className="min-w-0 flex-1"><div className={`text-xs font-bold ${T.sub}`}>หมู่ที่ {no}</div><div className={`truncate text-lg font-extrabold ${T.txt}`}>{vName(no) || `หมู่ ${no}`}</div></div>
-                <Ring pct={p} stroke={T.stroke} txt={T.txt} />
+          {vrows.map(([no, c]) => { const b = c.bJh + c.bApp; const cc = c.cJh + c.cApp; const p = c.total ? Math.round((c.both / c.total) * 100) : 0; const T = VTONE[(Math.max(1, Number(no)) - 1) % VTONE.length]; const rem = c.total - c.both; return (
+            <div key={no} className={`overflow-hidden rounded-3xl border-[3px] bg-white shadow-lg ${T.border} transition hover:-translate-y-1 hover:shadow-xl`}>
+              <div className={`flex items-center gap-3 bg-gradient-to-r ${T.head} px-4 py-3.5 text-white`}>
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-3xl shadow">{T.emoji}</span>
+                <div className="min-w-0 flex-1"><div className="text-sm font-bold opacity-90">หมู่ที่ {no}</div><div className="truncate text-xl font-extrabold drop-shadow-sm">{vName(no) || `หมู่ ${no}`}</div></div>
+                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white shadow"><Ring pct={p} stroke={T.stroke} txt={T.txt} /></div>
               </div>
               <div className="space-y-3 p-4">
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl bg-slate-50 py-2"><div className="text-[11px] font-semibold text-slate-500">🎯 เป้าหมาย</div><div className="text-xl font-extrabold tabular-nums text-slate-800">{c.total}</div></div>
-                  <div className="rounded-xl bg-emerald-50 py-2"><div className="text-[11px] font-semibold text-emerald-700">✅ ครบทั้งคู่</div><div className="text-xl font-extrabold tabular-nums text-emerald-700">{c.both}</div></div>
-                  <div className="rounded-xl bg-rose-50 py-2"><div className="text-[11px] font-semibold text-rose-700">⏳ ยังไม่ครบ</div><div className="text-xl font-extrabold tabular-nums text-rose-700">{c.total - c.both}</div></div>
+                  <div className={`rounded-2xl py-2.5 ${T.soft}`}><div className={`text-xs font-bold ${T.txt}`}>🎯 เป้าหมาย</div><div className={`text-3xl font-black tabular-nums ${T.txt}`}>{c.total}</div></div>
+                  <div className="rounded-2xl bg-emerald-500 py-2.5 text-white shadow-sm"><div className="text-xs font-bold">✅ ตรวจครบ</div><div className="text-3xl font-black tabular-nums">{c.both}</div></div>
+                  <div className="rounded-2xl bg-rose-500 py-2.5 text-white shadow-sm"><div className="text-xs font-bold">⏳ ยังไม่ครบ</div><div className="text-3xl font-black tabular-nums">{rem}</div></div>
                 </div>
-                <MiniBar label="🧪 HBsAg (บี)" n={b} t={c.total} color="bg-sky-500" /><MiniBar label="🧫 Anti-HCV (ซี)" n={cc} t={c.total} color="bg-violet-500" />
+                <div className="space-y-2 rounded-2xl bg-slate-50 p-3">
+                  <MiniBar label="🧪 HBsAg (บี)" n={b} t={c.total} color="bg-sky-500" /><MiniBar label="🧫 Anti-HCV (ซี)" n={cc} t={c.total} color="bg-violet-500" />
+                </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button className="rounded-xl bg-emerald-50 px-2 py-2 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-100" onClick={() => setVl({ no, tab: 'done' })}>✅ ตรวจครบ ({c.both})</button>
-                  <button className="rounded-xl bg-rose-50 px-2 py-2 text-xs font-bold text-rose-800 ring-1 ring-rose-200 transition hover:bg-rose-100" onClick={() => setVl({ no, tab: 'rem' })}>⏳ ยังไม่ครบ ({c.total - c.both})</button>
+                  <button className="rounded-xl bg-emerald-100 px-2 py-2.5 text-sm font-bold text-emerald-800 ring-2 ring-emerald-300 transition hover:bg-emerald-200" onClick={() => setVl({ no, tab: 'done' })}>✅ ตรวจครบ ({c.both})</button>
+                  <button className="rounded-xl bg-rose-100 px-2 py-2.5 text-sm font-bold text-rose-800 ring-2 ring-rose-300 transition hover:bg-rose-200" onClick={() => setVl({ no, tab: 'rem' })}>⏳ ยังไม่ครบ ({rem})</button>
                 </div>
-                <button className={`w-full rounded-xl bg-gradient-to-r ${T.btn} px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-105`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก</button>
+                <button className={`w-full rounded-xl bg-gradient-to-r ${T.btn} px-4 py-3 text-sm font-extrabold text-white shadow transition hover:brightness-110`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก หมู่ {no}</button>
               </div>
             </div>); })}
         </div>
@@ -278,7 +281,7 @@ export default function HepScreening() {
             </div>); })}</div>)}
       </>)}
       {m === 'authen' && <AuthenQueue rows={rows || []} onClose={() => setM('')} />}
-      {m === 'jhcis' && <JhcisModal rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
+      {m === 'jhcis' && <JhcisModal forceScreener rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
       {m === 'report' && <HepReport rows={rows || []} villages={villages} initDay onClose={() => setM('')} />}
       {form && <HepForm villages={villages} init={form} rows={rows} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
       {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'hep-screening', label: del.name }); setDel(null); load(v); }} />}
