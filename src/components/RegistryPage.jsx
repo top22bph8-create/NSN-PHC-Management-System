@@ -344,6 +344,7 @@ export default function RegistryPage({ cfg }) {
       if (car) { after.odoStart = odoTxt; after.odoPrev = tripPrev !== null && tripPrev !== undefined ? String(tripPrev) : (item.odoPrev || ''); }
     } else {
       if (!String(tripForm.timeIn || '').trim()) { say({ type: 'error', text: 'กรุณากรอกวันและเวลากลับถึงหน่วยงาน' }); return; }
+      if (item.timeOut && String(tripForm.timeIn).trim() < String(item.timeOut).trim()) { say({ type: 'error', text: `เวลากลับถึง (${tripForm.timeIn}) ต้องไม่ก่อนเวลาออกเดินทาง (${item.timeOut})` }); return; }
       after = {
         status: 'เสร็จสิ้น', timeIn: tripForm.timeIn.trim(),
         tripResult: String(tripForm.tripResult || '').trim(), note: String(tripForm.note || '').trim(),

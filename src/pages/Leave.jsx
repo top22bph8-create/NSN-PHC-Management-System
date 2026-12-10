@@ -155,6 +155,8 @@ function LeaveForm({ profile, quota, mine, pageFy, people, onClose, say }) {
     const fy = fiscalYearBE(f.start);
     if (fiscalYearBE(f.end) !== fy) return say({ type: 'error', text: 'ช่วงลาคร่อมปีงบประมาณ กรุณาแยกยื่นเป็น 2 ใบ (ก่อน/หลัง 1 ตุลาคม)' });
     if (fy !== pageFy) return say({ type: 'error', text: `ช่วงลานี้อยู่ในปีงบประมาณ ${fy} กรุณาเลือกปีงบประมาณ ${fy} ที่มุมขวาบนก่อนยื่นใบลา` });
+    const clash = mine.find((l) => (l.status === 'รอพิจารณา' || l.status === 'อนุมัติ') && l.start <= f.end && l.end >= f.start);
+    if (clash) return say({ type: 'error', text: `ช่วงวันที่นี้ซ้อนกับใบลาเดิม (${clash.type} ${clash.start} ถึง ${clash.end} สถานะ ${clash.status}) กรุณาตรวจสอบหรือยกเลิกใบเดิมก่อน` });
     const { used, pending } = usage(mine.filter((l) => l.fy === fy));
     const q = quota[f.type];
     if (q != null && (used[f.type] || 0) + (pending[f.type] || 0) + days > q) {
