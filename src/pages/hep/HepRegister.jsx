@@ -5,7 +5,7 @@ import { Modal } from '../../components/ui';
 import { fmtDate, todayStr } from '../../lib/thai';
 import { hepTargetStatus } from '../../lib/ncdPublic';
 import { ORG_CSS, fyBEOf, orgBand } from '../../lib/formHeader';
-import { blankFormBody, blankFormCss, MAX_ROWS } from './hepBlankForm';
+import { blankFormBody, blankFormCss, listFormBody, MAX_ROWS } from './hepBlankForm';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ageOf = (b) => { const x = String(b || '').split('-').map(Number); if (!x[0]) return ''; const n = new Date(); let a = n.getFullYear() - x[0]; if (n.getMonth() + 1 < x[1] || (n.getMonth() + 1 === x[1] && n.getDate() < x[2])) a -= 1; return a; };
@@ -15,7 +15,7 @@ const SCRIPT = '<script>window.onload=function(){setTimeout(function(){window.pr
 export default function HepRegister({ villages, onClose }) {
   const [tg, setTg] = useState(null); const [err, setErr] = useState('');
   const [fRows, setFRows] = useState(0); const [fPages, setFPages] = useState(2);
-  const [sel, setSel] = useState([]); const [who, setWho] = useState('remain'); const [blank, setBlank] = useState(4); const [date, setDate] = useState(''); const [mask, setMask] = useState(true);
+  const [sel, setSel] = useState([]); const [who, setWho] = useState('remain'); const [blank, setBlank] = useState('on'); const [date, setDate] = useState(''); const [mask, setMask] = useState(true);
   const vname = (no) => (villages || []).find((v) => String(v.no) === String(no))?.name || '';
   useEffect(() => {
     let live = true;
@@ -37,13 +37,9 @@ export default function HepRegister({ villages, onClose }) {
   const WHO = { remain: 'เฉพาะผู้ที่ยังตรวจไม่ครบ', none: 'เฉพาะผู้ที่ยังไม่เคยตรวจเลย', all: 'รายชื่อทั้งหมด' };
 
   const print = () => {
-    const page = (no) => { const l = listOf(no); const extra = Math.max(0, Number(blank) || 0); const rh = 25;
-      const row = (p, i) => `<tr style="height:${rh}px"><td>${i + 1}</td><td class="l">${esc(p.name)}</td><td>${esc(ageOf(p.birth))}</td><td>${esc(p.hno || '')}</td><td>${esc(mask ? (p.mask || '') : (p.cid || ''))}</td><td>${esc(p.phone || '')}</td><td>${p.b ? '✓ แล้ว' : '☐'}</td><td>${p.c ? '✓ แล้ว' : '☐'}</td><td></td></tr>`;
-      return `<section>${orgBand(fy)}<h1>${H1}</h1><div class="sub">กลุ่มเป้าหมาย: ผู้เกิดก่อน พ.ศ. 2535 (ตรวจครั้งเดียวตลอดชีวิต) · ${WHO[who]} ${l.length} คน${date ? ` · วันที่ ${esc(fmtDate(date))}` : ''}</div><div class="hd">หมู่ที่ <b>${esc(no)}</b> ชื่อหมู่บ้าน <b>${esc(vname(no))}</b></div>
-<table><colgroup><col style="width:26px"><col style="width:150px"><col style="width:32px"><col style="width:54px"><col style="width:112px"><col style="width:82px"><col style="width:42px"><col style="width:42px"><col></colgroup><thead><tr><th>ที่</th><th>ชื่อ-สกุล</th><th>อายุ<br>(ปี)</th><th>บ้าน<br>เลขที่</th><th>เลขบัตรประชาชน${mask ? '<br>(ปิดบัง)' : ''}</th><th>เบอร์โทรศัพท์</th><th>ตรวจ<br>บี</th><th>ตรวจ<br>ซี</th><th>ลายมือชื่อผู้รับบริการ</th></tr></thead><tbody>
-${l.map(row).join('')}${Array.from({ length: extra }, (_, i) => `<tr style="height:${rh}px"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}</tbody></table>
-<div class="note">✓ แล้ว = เคยตรวจแล้ว (ไม่ต้องตรวจซ้ำ) · ☐ = ยังไม่เคยตรวจ · แถวว่างท้ายหน้าไว้เผื่อรายนอกรายชื่อ</div><div class="sig"><div>ลงชื่อ ................................................ ผู้ให้บริการ<br>(................................................)<br>วันที่ ......../......../........</div></div></section>`; };
-    open('แบบลงชื่อรับบริการคัดกรองไวรัสตับอักเสบ', sel.map(page).join(''));
+    const groups = sel.map((no) => ({ no, name: vname(no), rows: listOf(no).map((p) => ({ name: p.name, age: ageOf(p.birth), hno: p.hno || '', cid: mask ? (p.mask || '') : (p.cid || ''), phone: p.phone || '', b: !!p.b, c: !!p.c })) })).filter((g) => g.rows.length);
+    const w = window.open('', '_blank'); if (!w) { setErr('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป'); return; }
+    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>แบบลงชื่อรับบริการคัดกรองไวรัสตับอักเสบ</title><style>${blankFormCss()}</style></head><body>${listFormBody({ fy, groups, who: WHO[who], date: date ? fmtDate(date) : '', fillBlank: blank !== 'off' })}${SCRIPT}</body></html>`); w.document.close();
   };
 
   const printBlank = () => {
@@ -65,7 +61,7 @@ ${l.map(row).join('')}${Array.from({ length: extra }, (_, i) => `<tr style="heig
           </div>
           <div className="grid gap-3 sm:grid-cols-4">
             <label className="font-semibold">รายชื่อที่พิมพ์<select className={`${inp} mt-1 w-full`} value={who} onChange={(e) => setWho(e.target.value)}><option value="remain">ยังตรวจไม่ครบ (บี หรือ ซี)</option><option value="none">ยังไม่เคยตรวจเลย</option><option value="all">ทั้งหมด</option></select></label>
-            <label className="font-semibold">บรรทัดว่างท้ายหน้า<input type="number" min="0" max="30" className={`${inp} mt-1 w-full`} value={blank} onChange={(e) => setBlank(e.target.value)} /></label>
+            <label className="font-semibold">แถวว่างท้ายหน้า<select className={`${inp} mt-1 w-full`} value={blank} onChange={(e) => setBlank(e.target.value)}><option value="on">เติมให้เต็มแผ่น (เผื่อรายนอกรายชื่อ)</option><option value="off">ไม่เติม</option></select></label>
             <label className="font-semibold">วันที่ (ถ้าระบุ)<input type="date" className={`${inp} mt-1 w-full`} value={date} onChange={(e) => setDate(e.target.value)} /></label>
             <label className="flex items-end gap-2 pb-2 font-semibold"><input type="checkbox" className="h-4 w-4" checked={mask} onChange={(e) => setMask(e.target.checked)} />ปิดบังเลขบัตร</label>
           </div>
