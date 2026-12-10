@@ -5,7 +5,7 @@ import { Modal } from '../../components/ui';
 import { fmtDate, todayStr } from '../../lib/thai';
 import { hepTargetStatus } from '../../lib/ncdPublic';
 import { ORG_CSS, fyBEOf, orgBand } from '../../lib/formHeader';
-import { blankFormBody, blankFormCss, listFormBody, MAX_ROWS } from './hepBlankForm';
+import { blankFormBody, blankFormCss, listFormBody, DEF_ROWS, MAX_ROWS } from './hepBlankForm';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ageOf = (b) => { const x = String(b || '').split('-').map(Number); if (!x[0]) return ''; const n = new Date(); let a = n.getFullYear() - x[0]; if (n.getMonth() + 1 < x[1] || (n.getMonth() + 1 === x[1] && n.getDate() < x[2])) a -= 1; return a; };
@@ -39,7 +39,7 @@ export default function HepRegister({ villages, onClose }) {
   const print = () => {
     const groups = sel.map((no) => ({ no, name: vname(no), rows: listOf(no).map((p) => ({ name: p.name, age: ageOf(p.birth), hno: p.hno || '', cid: mask ? (p.mask || '') : (p.cid || ''), phone: p.phone || '', b: !!p.b, c: !!p.c })) })).filter((g) => g.rows.length);
     const w = window.open('', '_blank'); if (!w) { setErr('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป'); return; }
-    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>แบบลงชื่อรับบริการคัดกรองไวรัสตับอักเสบ</title><style>${blankFormCss()}</style></head><body>${listFormBody({ fy, groups, who: WHO[who], date: date ? fmtDate(date) : '', fillBlank: blank !== 'off' })}${SCRIPT}</body></html>`); w.document.close();
+    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>แบบลงชื่อรับบริการคัดกรองไวรัสตับอักเสบ</title><style>${blankFormCss()}</style></head><body>${listFormBody({ fy, groups, who: WHO[who], date: date ? fmtDate(date) : '', fillBlank: blank !== 'off', nRows: Number(fRows) || 0 })}${SCRIPT}</body></html>`); w.document.close();
   };
 
   const printBlank = () => {
@@ -69,7 +69,7 @@ export default function HepRegister({ villages, onClose }) {
         <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
           <div className="mb-1.5 font-semibold text-amber-900">แบบฟอร์มเปล่า — สำหรับผู้อยู่นอกรายชื่อ</div>
           <p className="mb-2 text-xs text-amber-900">A4 แนวตั้ง มีช่อง ชื่อ-สกุล · เลขบัตร 13 หลัก · อายุ · บ้านเลขที่ · หมู่ที่ · เบอร์โทร · ผลตรวจ บี/ซี (☐ ปกติ ☐ ผิดปกติ) · ลายมือชื่อ (ชื่อหมู่บ้าน/หมู่ที่/วันที่ เขียนที่หัวกระดาษ) — กดปุ่ม “พิมพ์แบบฟอร์มเปล่า” ด้านล่าง ไม่ต้องรอโหลดรายชื่อ</p>
-          <div className="flex flex-wrap gap-3"><label className="text-xs font-semibold">แถวต่อแผ่น (0 = เต็มแผ่นสูงสุด)<input type="number" min="0" max={MAX_ROWS} className={`${inp} ml-2 w-20`} value={fRows} onChange={(e) => setFRows(e.target.value)} /></label><label className="text-xs font-semibold">จำนวนแผ่น<input type="number" min="1" max="20" className={`${inp} ml-2 w-20`} value={fPages} onChange={(e) => setFPages(e.target.value)} /></label></div>
+          <div className="flex flex-wrap gap-3"><label className="text-xs font-semibold">{`แถวต่อแผ่น (0 = ค่าเริ่มต้น ${DEF_ROWS} · ใช้กับทั้งแบบรายชื่อและแบบเปล่า)`}<input type="number" min="0" max={MAX_ROWS} className={`${inp} ml-2 w-20`} value={fRows} onChange={(e) => setFRows(e.target.value)} /></label><label className="text-xs font-semibold">จำนวนแผ่น<input type="number" min="1" max="20" className={`${inp} ml-2 w-20`} value={fPages} onChange={(e) => setFPages(e.target.value)} /></label></div>
         </div>
       </div>
     </Modal>
