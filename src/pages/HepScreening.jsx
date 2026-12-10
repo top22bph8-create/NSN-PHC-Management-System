@@ -45,7 +45,7 @@ function Ring({ pct, stroke, txt }) {
   const r = 18; const C = 2 * Math.PI * r; const v = Math.min(100, pct);
   return <div className="relative h-14 w-14 shrink-0"><svg viewBox="0 0 44 44" className="h-14 w-14 -rotate-90"><circle cx="22" cy="22" r={r} fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="5" /><circle cx="22" cy="22" r={r} fill="none" stroke={stroke} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(C * v) / 100} ${C}`} /></svg><span className={`absolute inset-0 grid place-items-center text-xs font-extrabold ${txt}`}>{pct}%</span></div>;
 }
-const MiniBar = ({ label, n, t, color }) => <div><div className="flex justify-between text-xs font-bold text-slate-700"><span>{label}</span><span className="tabular-nums">{n}/{t}</span></div><div className="h-3 overflow-hidden rounded-full bg-white ring-1 ring-slate-200"><div className={`h-full rounded-full ${color}`} style={{ width: `${t ? Math.min(100, (n / t) * 100) : 0}%`, minWidth: n ? '5px' : 0 }} /></div></div>;
+const MiniBar = ({ label, n, t, color }) => <div><div className="flex justify-between text-[11px] font-bold text-slate-700"><span>{label}</span><span className="tabular-nums">{n}/{t}</span></div><div className="h-2.5 overflow-hidden rounded-full bg-white ring-1 ring-slate-200"><div className={`h-full rounded-full ${color}`} style={{ width: `${t ? Math.min(100, (n / t) * 100) : 0}%`, minWidth: n ? '5px' : 0 }} /></div></div>;
 
 // ปุ่มเลือกผลตรวจ: ปกติ (0.0) / ผิดปกติ (1.0) — กดแล้วระบบเติมค่าแล็บให้
 function ResPick({ title, code, value, onChange, locked }) {
@@ -150,31 +150,31 @@ function Overview({ st, err, busy, load, villages, goRecord, rows }) {
       {err && <div role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{err}</div>}
       {!st ? <Spinner /> : !vrows.length ? <EmptyState title="ยังไม่มีรายชื่อกลุ่มเป้าหมาย" hint="ให้เครื่อง JHCIS รัน hep-targets.bat เพื่อส่งรายชื่อผู้เกิดก่อน พ.ศ. 2535 รายหมู่บ้าน" /> : (<>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[['เป้าหมายทั้งหมด', S.t, '🎯', 'from-amber-400 to-orange-500 text-white'], ['ตรวจ บี แล้ว', S.b, '🧪', 'from-sky-500 to-cyan-500 text-white'], ['ตรวจ ซี แล้ว', S.c, '🧫', 'from-violet-500 to-purple-600 text-white'], ['ครบทั้งคู่', `${S.both} (${pct}%)`, '✅', 'from-emerald-500 to-teal-500 text-white'], ['ผลผิดปกติ (แอป)', abn, '⚠️', 'from-rose-500 to-red-500 text-white']].map(([t, n, e, c]) => (
-            <div key={t} className={`rounded-2xl bg-gradient-to-br ${c} p-4 shadow-sm ring-1 ring-black/5`}><div className="text-2xl">{e}</div><div className="text-3xl font-black">{n}</div><div className="text-xs font-semibold opacity-90">{t}</div></div>))}
+          {[['เป้าหมายทั้งหมด', S.t, '🎯', 'text-amber-300'], ['ตรวจ บี แล้ว', S.b, '🧪', 'text-sky-300'], ['ตรวจ ซี แล้ว', S.c, '🧫', 'text-violet-300'], ['ครบทั้งคู่', `${S.both} (${pct}%)`, '✅', 'text-emerald-300'], ['ผลผิดปกติ (แอป)', abn, '⚠️', 'text-rose-300']].map(([t, n, e, c]) => (
+            <div key={t} className="rounded-2xl bg-gradient-to-b from-amber-300 via-yellow-500 to-amber-600 p-[2px] shadow-lg shadow-amber-900/20"><div className="relative h-full overflow-hidden rounded-[14px] bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 px-4 py-3 text-center"><div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/10" /><div className="text-xl">{e}</div><div className={`text-2xl font-black tabular-nums ${c}`}>{n}</div><div className="text-xs font-semibold tracking-wide text-slate-300">{t}</div></div></div>))}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {vrows.map(([no, c]) => { const b = c.bJh + c.bApp; const cc = c.cJh + c.cApp; const p = c.total ? Math.round((c.both / c.total) * 100) : 0; const T = VTONE[(Math.max(1, Number(no)) - 1) % VTONE.length]; const rem = c.total - c.both; return (
-            <div key={no} className={`overflow-hidden rounded-3xl border-[3px] bg-white shadow-lg ${T.border} transition hover:-translate-y-1 hover:shadow-xl`}>
-              <div className={`flex items-center gap-3 bg-gradient-to-r ${T.head} px-4 py-3.5 text-white`}>
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-3xl shadow">{T.emoji}</span>
-                <div className="min-w-0 flex-1"><div className="text-sm font-bold opacity-90">หมู่ที่ {no}</div><div className="truncate text-xl font-extrabold drop-shadow-sm">{vName(no) || `หมู่ ${no}`}</div></div>
-                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white shadow"><Ring pct={p} stroke={T.stroke} txt={T.txt} /></div>
+            <div key={no} className={`overflow-hidden rounded-2xl border-2 bg-white shadow-md ${T.border} transition hover:-translate-y-0.5 hover:shadow-lg`}>
+              <div className={`flex items-center gap-3 bg-gradient-to-r ${T.head} px-3 py-2 text-white`}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-2xl shadow">{T.emoji}</span>
+                <div className="min-w-0 flex-1"><div className="text-xs font-bold opacity-90">หมู่ที่ {no}</div><div className="truncate text-base font-extrabold leading-tight drop-shadow-sm">{vName(no) || `หมู่ ${no}`}</div></div>
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white shadow"><Ring pct={p} stroke={T.stroke} txt={T.txt} /></div>
               </div>
-              <div className="space-y-3 p-4">
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className={`rounded-2xl py-2.5 ${T.soft}`}><div className={`text-xs font-bold ${T.txt}`}>🎯 เป้าหมาย</div><div className={`text-3xl font-black tabular-nums ${T.txt}`}>{c.total}</div></div>
-                  <div className="rounded-2xl bg-emerald-500 py-2.5 text-white shadow-sm"><div className="text-xs font-bold">✅ ตรวจครบ</div><div className="text-3xl font-black tabular-nums">{c.both}</div></div>
-                  <div className="rounded-2xl bg-rose-500 py-2.5 text-white shadow-sm"><div className="text-xs font-bold">⏳ ยังไม่ครบ</div><div className="text-3xl font-black tabular-nums">{rem}</div></div>
+              <div className="space-y-2 p-3">
+                <div className="grid grid-cols-3 gap-1.5 text-center">
+                  <div className={`rounded-xl py-1.5 ${T.soft}`}><div className={`text-[11px] font-bold ${T.txt}`}>🎯 เป้าหมาย</div><div className={`text-xl font-black tabular-nums ${T.txt}`}>{c.total}</div></div>
+                  <div className="rounded-xl bg-emerald-500 py-1.5 text-white shadow-sm"><div className="text-[11px] font-bold">✅ ตรวจครบ</div><div className="text-xl font-black tabular-nums">{c.both}</div></div>
+                  <div className="rounded-xl bg-rose-500 py-1.5 text-white shadow-sm"><div className="text-[11px] font-bold">⏳ ยังไม่ครบ</div><div className="text-xl font-black tabular-nums">{rem}</div></div>
                 </div>
-                <div className="space-y-2 rounded-2xl bg-slate-50 p-3">
+                <div className="space-y-1.5 rounded-xl bg-slate-50 p-2">
                   <MiniBar label="🧪 HBsAg (บี)" n={b} t={c.total} color="bg-sky-500" /><MiniBar label="🧫 Anti-HCV (ซี)" n={cc} t={c.total} color="bg-violet-500" />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button className="rounded-xl bg-emerald-100 px-2 py-2.5 text-sm font-bold text-emerald-800 ring-2 ring-emerald-300 transition hover:bg-emerald-200" onClick={() => setVl({ no, tab: 'done' })}>✅ ตรวจครบ ({c.both})</button>
-                  <button className="rounded-xl bg-rose-100 px-2 py-2.5 text-sm font-bold text-rose-800 ring-2 ring-rose-300 transition hover:bg-rose-200" onClick={() => setVl({ no, tab: 'rem' })}>⏳ ยังไม่ครบ ({rem})</button>
+                  <button className="rounded-xl bg-emerald-100 px-2 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-300 transition hover:bg-emerald-200" onClick={() => setVl({ no, tab: 'done' })}>✅ ตรวจครบ ({c.both})</button>
+                  <button className="rounded-xl bg-rose-100 px-2 py-1.5 text-xs font-bold text-rose-800 ring-1 ring-rose-300 transition hover:bg-rose-200" onClick={() => setVl({ no, tab: 'rem' })}>⏳ ยังไม่ครบ ({rem})</button>
                 </div>
-                <button className={`w-full rounded-xl bg-gradient-to-r ${T.btn} px-4 py-3 text-sm font-extrabold text-white shadow transition hover:brightness-110`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก หมู่ {no}</button>
+                <button className={`w-full rounded-xl bg-gradient-to-r ${T.btn} px-3 py-2 text-xs font-extrabold text-white shadow transition hover:brightness-110`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก หมู่ {no}</button>
               </div>
             </div>); })}
         </div>
