@@ -31,15 +31,15 @@ const B = 'inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.
 const BTN_P = `${B} bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:brightness-105`;
 const BTN_O = `${B} bg-white text-orange-700 ring-1 ring-orange-200 hover:bg-orange-50`;
 const VTONE = [
-  { emoji: '🏡', head: 'from-orange-500 to-amber-500', border: 'border-orange-500', soft: 'bg-orange-50', txt: 'text-orange-700', stroke: '#ea580c', btn: 'from-orange-500 to-amber-500' },
-  { emoji: '🌳', head: 'from-emerald-600 to-green-500', border: 'border-emerald-600', soft: 'bg-emerald-50', txt: 'text-emerald-700', stroke: '#059669', btn: 'from-emerald-600 to-green-500' },
-  { emoji: '🌊', head: 'from-sky-600 to-cyan-500', border: 'border-sky-600', soft: 'bg-sky-50', txt: 'text-sky-700', stroke: '#0284c7', btn: 'from-sky-600 to-cyan-500' },
-  { emoji: '🪻', head: 'from-violet-600 to-purple-500', border: 'border-violet-600', soft: 'bg-violet-50', txt: 'text-violet-700', stroke: '#7c3aed', btn: 'from-violet-600 to-purple-500' },
-  { emoji: '🌺', head: 'from-rose-600 to-pink-500', border: 'border-rose-600', soft: 'bg-rose-50', txt: 'text-rose-700', stroke: '#e11d48', btn: 'from-rose-600 to-pink-500' },
-  { emoji: '🌻', head: 'from-yellow-500 to-lime-500', border: 'border-yellow-500', soft: 'bg-yellow-50', txt: 'text-yellow-700', stroke: '#ca8a04', btn: 'from-yellow-500 to-lime-500' },
-  { emoji: '🌿', head: 'from-teal-600 to-cyan-600', border: 'border-teal-600', soft: 'bg-teal-50', txt: 'text-teal-700', stroke: '#0d9488', btn: 'from-teal-600 to-cyan-600' },
-  { emoji: '🍇', head: 'from-fuchsia-600 to-pink-600', border: 'border-fuchsia-600', soft: 'bg-fuchsia-50', txt: 'text-fuchsia-700', stroke: '#c026d3', btn: 'from-fuchsia-600 to-pink-600' },
-  { emoji: '🏔️', head: 'from-indigo-600 to-blue-500', border: 'border-indigo-600', soft: 'bg-indigo-50', txt: 'text-indigo-700', stroke: '#4f46e5', btn: 'from-indigo-600 to-blue-500' },
+  { emoji: '🏡', head: 'from-orange-100 to-orange-50', border: 'border-orange-200', soft: 'bg-orange-50', txt: 'text-orange-700', sub: 'text-orange-600', stroke: '#f97316', btn: 'bg-orange-100 text-orange-800 ring-1 ring-orange-200 hover:bg-orange-200' },
+  { emoji: '🌳', head: 'from-emerald-100 to-emerald-50', border: 'border-emerald-200', soft: 'bg-emerald-50', txt: 'text-emerald-700', sub: 'text-emerald-600', stroke: '#10b981', btn: 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-200' },
+  { emoji: '🌊', head: 'from-sky-100 to-sky-50', border: 'border-sky-200', soft: 'bg-sky-50', txt: 'text-sky-700', sub: 'text-sky-600', stroke: '#0ea5e9', btn: 'bg-sky-100 text-sky-800 ring-1 ring-sky-200 hover:bg-sky-200' },
+  { emoji: '🪻', head: 'from-violet-100 to-violet-50', border: 'border-violet-200', soft: 'bg-violet-50', txt: 'text-violet-700', sub: 'text-violet-600', stroke: '#8b5cf6', btn: 'bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200' },
+  { emoji: '🌺', head: 'from-rose-100 to-rose-50', border: 'border-rose-200', soft: 'bg-rose-50', txt: 'text-rose-700', sub: 'text-rose-600', stroke: '#f43f5e', btn: 'bg-rose-100 text-rose-800 ring-1 ring-rose-200 hover:bg-rose-200' },
+  { emoji: '🌻', head: 'from-amber-100 to-amber-50', border: 'border-amber-200', soft: 'bg-amber-50', txt: 'text-amber-700', sub: 'text-amber-600', stroke: '#f59e0b', btn: 'bg-amber-100 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-200' },
+  { emoji: '🌿', head: 'from-teal-100 to-teal-50', border: 'border-teal-200', soft: 'bg-teal-50', txt: 'text-teal-700', sub: 'text-teal-600', stroke: '#14b8a6', btn: 'bg-teal-100 text-teal-800 ring-1 ring-teal-200 hover:bg-teal-200' },
+  { emoji: '🍇', head: 'from-fuchsia-100 to-fuchsia-50', border: 'border-fuchsia-200', soft: 'bg-fuchsia-50', txt: 'text-fuchsia-700', sub: 'text-fuchsia-600', stroke: '#d946ef', btn: 'bg-fuchsia-100 text-fuchsia-800 ring-1 ring-fuchsia-200 hover:bg-fuchsia-200' },
+  { emoji: '🏔️', head: 'from-indigo-100 to-indigo-50', border: 'border-indigo-200', soft: 'bg-indigo-50', txt: 'text-indigo-700', sub: 'text-indigo-600', stroke: '#6366f1', btn: 'bg-indigo-100 text-indigo-800 ring-1 ring-indigo-200 hover:bg-indigo-200' },
 ];
 function Ring({ pct, stroke, txt }) {
   const r = 18; const C = 2 * Math.PI * r; const v = Math.min(100, pct);
@@ -150,31 +150,31 @@ function Overview({ st, err, busy, load, villages, goRecord, rows }) {
       {err && <div role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{err}</div>}
       {!st ? <Spinner /> : !vrows.length ? <EmptyState title="ยังไม่มีรายชื่อกลุ่มเป้าหมาย" hint="ให้เครื่อง JHCIS รัน hep-targets.bat เพื่อส่งรายชื่อผู้เกิดก่อน พ.ศ. 2535 รายหมู่บ้าน" /> : (<>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[['เป้าหมายทั้งหมด', S.t, '🎯', 'text-amber-300'], ['ตรวจ บี แล้ว', S.b, '🧪', 'text-sky-300'], ['ตรวจ ซี แล้ว', S.c, '🧫', 'text-violet-300'], ['ครบทั้งคู่', `${S.both} (${pct}%)`, '✅', 'text-emerald-300'], ['ผลผิดปกติ (แอป)', abn, '⚠️', 'text-rose-300']].map(([t, n, e, c]) => (
-            <div key={t} className="rounded-2xl bg-gradient-to-b from-amber-300 via-yellow-500 to-amber-600 p-[2px] shadow-lg shadow-amber-900/20"><div className="relative h-full overflow-hidden rounded-[14px] bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 px-4 py-3 text-center"><div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/10" /><div className="text-xl">{e}</div><div className={`text-2xl font-black tabular-nums ${c}`}>{n}</div><div className="text-xs font-semibold tracking-wide text-slate-300">{t}</div></div></div>))}
+          {[['เป้าหมายทั้งหมด', S.t, '🎯', 'from-amber-50 to-orange-50 border-amber-200 text-amber-700'], ['ตรวจ บี แล้ว', S.b, '🧪', 'from-sky-50 to-cyan-50 border-sky-200 text-sky-700'], ['ตรวจ ซี แล้ว', S.c, '🧫', 'from-violet-50 to-fuchsia-50 border-violet-200 text-violet-700'], ['ครบทั้งคู่', `${S.both} (${pct}%)`, '✅', 'from-emerald-50 to-teal-50 border-emerald-200 text-emerald-700'], ['ผลผิดปกติ (แอป)', abn, '⚠️', 'from-rose-50 to-pink-50 border-rose-200 text-rose-700']].map(([t, n, e, c]) => (
+            <div key={t} className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br ${c} px-4 py-3 text-center shadow-sm backdrop-blur`}><div className="pointer-events-none absolute -right-5 -top-5 h-16 w-16 rounded-full bg-white/60" /><div className="text-xl">{e}</div><div className="text-2xl font-bold tabular-nums">{n}</div><div className="text-xs font-medium text-slate-500">{t}</div></div>))}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {vrows.map(([no, c]) => { const b = c.bJh + c.bApp; const cc = c.cJh + c.cApp; const p = c.total ? Math.round((c.both / c.total) * 100) : 0; const T = VTONE[(Math.max(1, Number(no)) - 1) % VTONE.length]; const rem = c.total - c.both; return (
-            <div key={no} className={`overflow-hidden rounded-2xl border-2 bg-white shadow-md ${T.border} transition hover:-translate-y-0.5 hover:shadow-lg`}>
-              <div className={`flex items-center gap-3 bg-gradient-to-r ${T.head} px-3 py-2 text-white`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-2xl shadow">{T.emoji}</span>
-                <div className="min-w-0 flex-1"><div className="text-xs font-bold opacity-90">หมู่ที่ {no}</div><div className="truncate text-base font-extrabold leading-tight drop-shadow-sm">{vName(no) || `หมู่ ${no}`}</div></div>
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white shadow"><Ring pct={p} stroke={T.stroke} txt={T.txt} /></div>
+            <div key={no} className={`overflow-hidden rounded-2xl border bg-white shadow-sm ${T.border} transition hover:-translate-y-0.5 hover:shadow-md`}>
+              <div className={`flex items-center gap-3 bg-gradient-to-r ${T.head} px-3 py-2`}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-2xl shadow-sm ring-1 ring-black/5">{T.emoji}</span>
+                <div className="min-w-0 flex-1"><div className={`text-xs font-semibold ${T.sub}`}>หมู่ที่ {no}</div><div className={`truncate text-base font-bold leading-tight ${T.txt}`}>{vName(no) || `หมู่ ${no}`}</div></div>
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/80"><Ring pct={p} stroke={T.stroke} txt={T.txt} /></div>
               </div>
               <div className="space-y-2 p-3">
                 <div className="grid grid-cols-3 gap-1.5 text-center">
-                  <div className={`rounded-xl py-1.5 ${T.soft}`}><div className={`text-[11px] font-bold ${T.txt}`}>🎯 เป้าหมาย</div><div className={`text-xl font-black tabular-nums ${T.txt}`}>{c.total}</div></div>
-                  <div className="rounded-xl bg-emerald-500 py-1.5 text-white shadow-sm"><div className="text-[11px] font-bold">✅ ตรวจครบ</div><div className="text-xl font-black tabular-nums">{c.both}</div></div>
-                  <div className="rounded-xl bg-rose-500 py-1.5 text-white shadow-sm"><div className="text-[11px] font-bold">⏳ ยังไม่ครบ</div><div className="text-xl font-black tabular-nums">{rem}</div></div>
+                  <div className={`rounded-xl py-1.5 ${T.soft}`}><div className={`text-[11px] font-semibold ${T.txt}`}>🎯 เป้าหมาย</div><div className={`text-xl font-bold tabular-nums ${T.txt}`}>{c.total}</div></div>
+                  <div className="rounded-xl bg-emerald-50 py-1.5 text-emerald-700"><div className="text-[11px] font-semibold">✅ ตรวจครบ</div><div className="text-xl font-bold tabular-nums">{c.both}</div></div>
+                  <div className="rounded-xl bg-amber-50 py-1.5 text-amber-700"><div className="text-[11px] font-semibold">⏳ ยังไม่ครบ</div><div className="text-xl font-bold tabular-nums">{rem}</div></div>
                 </div>
                 <div className="space-y-1.5 rounded-xl bg-slate-50 p-2">
-                  <MiniBar label="🧪 HBsAg (บี)" n={b} t={c.total} color="bg-sky-500" /><MiniBar label="🧫 Anti-HCV (ซี)" n={cc} t={c.total} color="bg-violet-500" />
+                  <MiniBar label="🧪 HBsAg (บี)" n={b} t={c.total} color="bg-sky-400" /><MiniBar label="🧫 Anti-HCV (ซี)" n={cc} t={c.total} color="bg-violet-400" />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button className="rounded-xl bg-emerald-100 px-2 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-300 transition hover:bg-emerald-200" onClick={() => setVl({ no, tab: 'done' })}>✅ ตรวจครบ ({c.both})</button>
-                  <button className="rounded-xl bg-rose-100 px-2 py-1.5 text-xs font-bold text-rose-800 ring-1 ring-rose-300 transition hover:bg-rose-200" onClick={() => setVl({ no, tab: 'rem' })}>⏳ ยังไม่ครบ ({rem})</button>
+                  <button className="rounded-xl bg-white px-2 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50" onClick={() => setVl({ no, tab: 'done' })}>✅ ตรวจครบ ({c.both})</button>
+                  <button className="rounded-xl bg-white px-2 py-1.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-50" onClick={() => setVl({ no, tab: 'rem' })}>⏳ ยังไม่ครบ ({rem})</button>
                 </div>
-                <button className={`w-full rounded-xl bg-gradient-to-r ${T.btn} px-3 py-2 text-xs font-extrabold text-white shadow transition hover:brightness-110`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก หมู่ {no}</button>
+                <button className={`w-full rounded-xl ${T.btn} px-3 py-2 text-xs font-bold transition`} onClick={() => goRecord(no)}>📋 ดูรายชื่อ / บันทึก หมู่ {no}</button>
               </div>
             </div>); })}
         </div>
