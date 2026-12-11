@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { writeAudit } from '../../lib/audit';
 import { fmtDate } from '../../lib/thai';
 import { Modal } from '../../components/ui';
-import { JhcisLinkStatus } from '../../components/SyncNowButton';
+import { JhcisLinkStatus, QmLoginButton } from '../../components/SyncNowButton';
 
 const fmtCid = (c) => String(c || '').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5');
 const toD = (t) => (t?.toDate ? t.toDate() : t?.seconds ? new Date(t.seconds * 1000) : null);
@@ -118,6 +118,21 @@ export default function AuthenQueue({ rows, onClose, onImport }) {
 
         {tab === 'requested' && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ['1', 'ล็อกอิน QM smart', 'กดแล้วล็อกอินเอง จากนั้น “ปิดหน้าต่าง Chrome นั้น” ก่อนไปข้อ 3', <QmLoginButton key="b1" className="!w-full !justify-center !py-1.5 text-xs" />],
+                ['2', 'เลือกคนที่จะเปิดสิทธิ์', `ติ๊กเองด้านล่าง หรือกดปุ่มนี้ (ตอนนี้เลือก ${willDo || 0} คน)`, <button key="b2" type="button" disabled={!selectable.length} onClick={() => setSel(new Set(selectable.slice(0, max).map((r) => r.id)))} className="btn btn-outline !w-full !justify-center !py-1.5 text-xs disabled:opacity-50">เลือก {Math.min(max, selectable.length)} คนแรก</button>],
+                ['3', 'เปิดสิทธิ์ที่เลือก', 'ระบบสั่งเครื่อง JHCIS เปิด QM แล้วทำให้ทีละราย ดูแถบความคืบหน้า', <button key="b3" type="button" disabled={active || busy === 'run' || !willDo} onClick={start} className="btn btn-primary !w-full !justify-center !py-1.5 text-xs disabled:opacity-50">▶ เปิดสิทธิ์ที่เลือก</button>],
+                ['4', 'นำเข้า JHCIS', 'เมื่อ Authen สำเร็จ ไปนำเข้าข้อมูลคัดกรองเข้า JHCIS', onImport ? <button key="b4" type="button" onClick={onImport} className="btn btn-outline !w-full !justify-center !py-1.5 text-xs">ไปนำเข้า JHCIS{ready.length ? ` (${ready.length})` : ''}</button> : null],
+              ].map(([n, t, d, btn]) => (
+                <div key={n} className="flex flex-col gap-1.5 rounded-xl bg-white p-2.5 ring-1 ring-slate-200">
+                  <div className="flex items-center gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-600 text-sm font-bold text-white">{n}</span><span className="text-sm font-bold text-slate-800">{t}</span></div>
+                  <p className="text-[11px] leading-snug text-slate-500">{d}</p>
+                  <div className="mt-auto">{btn}</div>
+                </div>
+              ))}
+            </div>
+            {/already in use|launchPersistentContext/i.test(String(req?.message || '')) && req?.status === 'failed' && !active && <div className="mb-3 rounded-xl border border-red-300 bg-red-50 p-2 text-xs font-semibold text-red-800">⚠️ หน้าต่าง Chrome ของ QM ยังเปิดค้างอยู่บนเครื่อง JHCIS — ปิดหน้าต่าง Chrome นั้นให้หมดก่อน แล้วกดข้อ 3 ใหม่ (ไม่ต้องล็อกอินใหม่ถ้ายังไม่หลุด)</div>}
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-xs font-semibold text-slate-700">จำนวนสูงสุดต่อครั้ง
                 <div className="mt-1 flex items-center gap-1"><input type="number" min="1" max="100" value={max} onChange={(e) => setMaxSave(e.target.value)} className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />{[10, 20, 50, 100].map((n) => <button key={n} type="button" onClick={() => setMaxSave(n)} className={`rounded-lg px-2 py-1.5 text-xs font-bold ring-1 ${max === n ? 'bg-sky-600 text-white ring-sky-600' : 'bg-white text-slate-600 ring-slate-200'}`}>{n}</button>)}</div>
