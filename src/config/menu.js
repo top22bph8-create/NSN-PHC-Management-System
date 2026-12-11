@@ -83,6 +83,7 @@ export const GROUPS = [
       { key: 'srm', label: 'ระบบตรวจสอบสิทธิ์', path: '/group/info', href: 'https://srmportal.nhso.go.th/', icon: UserCheck, tone: 'from-indigo-500 to-violet-600', ready: true, desc: 'ตรวจสอบสิทธิ์การรักษา สปสช.' },
       { key: 'smt', label: 'ระบบบริหารการเบิกจ่ายกองทุนหลักประกันสุขภาพแห่งชาติ (Smart Money Transfer)', path: '/group/info', href: 'https://smt.nhso.go.th/smtf/#/home/budget/summary', icon: Banknote, tone: 'from-lime-500 to-emerald-600', ready: true, desc: 'SMT สปสช. สรุปงบเบิกจ่ายกองทุน' },
       { key: 'qmsmart', label: 'โปรแกรม QM smart', path: '/group/info', href: 'https://qm-smart.online/qm-smart-uat/login', icon: BadgeCheck, tone: 'from-amber-500 to-orange-600', ready: true, desc: 'ระบบ QM smart' },
+      { key: 'authencode', label: 'ตรวจสอบและขอรหัสยืนยันตัวตน (Authen Code) ของ สปสช.', path: '/group/info', href: 'https://authenservice.nhso.go.th/authencode/claimcode', icon: ShieldCheck, tone: 'from-lime-500 to-green-600', ready: true, desc: 'ตรวจสอบและขอรหัสยืนยันตัวตน (Authen Code / Claim Code) สปสช.' },
     ],
   },
   {
