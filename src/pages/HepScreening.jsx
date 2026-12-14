@@ -60,13 +60,37 @@ function ResPick({ title, code, value, onChange, locked }) {
   );
 }
 
-function HepForm({ villages, init, rows, onClose, onSaved }) {
+
+// ป๊อปอัพแจ้งเตือน: เคยคัดกรองแล้ว ไม่อนุญาตให้บันทึกซ้ำ (เบิกเคลม สปสช. ได้ต่อคนต่อสิทธิ์ครั้งเดียว)
+function DupNotice({ info, onClose }) {
+  const where = (k) => (k === 'jh' ? 'ในระบบ JHCIS' : 'ในแอปนี้ (รอนำเข้า JHCIS)');
+  const line = (t, k, d) => k ? <li key={t}>ตรวจ <b>{t}</b> เมื่อวันที่ <b className="text-red-700">{d ? fmtDate(d) : 'ไม่ทราบวันที่'}</b> <span className="text-xs text-slate-500">({where(k)})</span></li> : null;
+  const both = info.b && info.c;
+  return (
+    <Modal title="⚠️ เคยให้บริการคัดกรองไปแล้ว" onClose={onClose} footer={<button className="btn btn-primary w-full" onClick={onClose}>รับทราบ</button>}>
+      <div className="space-y-3 text-sm">
+        <p><b>{info.name || 'ผู้รับบริการรายนี้'}</b> เคยได้รับบริการคัดกรองไวรัสตับอักเสบไปแล้ว</p>
+        <ul className="ml-5 list-disc space-y-1">{line('ไวรัสตับอักเสบ บี (HBsAg)', info.b, info.dB)}{line('ไวรัสตับอักเสบ ซี (Anti-HCV)', info.c, info.dC)}</ul>
+        <p className="rounded-xl bg-red-50 p-3 text-red-800 ring-1 ring-red-200">🚫 ระบบ<b>ไม่อนุญาตให้บันทึกซ้ำ</b> เนื่องจากบริการนี้สามารถเบิกเคลมจาก สปสช. ได้<b>ต่อคนต่อสิทธิ์ เพียงครั้งเดียวเท่านั้น</b></p>
+        {!both && <p className="text-slate-600">รายการที่ยังไม่เคยตรวจ ยังบันทึกได้ตามปกติ (ช่องที่ตรวจแล้วจะถูกล็อก)</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function HepForm({ villages, init, rows, onClose, onSaved, onDup }) {
   const { profile } = useAuth();
   const [f, setF] = useState({ ...EMPTY(), ...(init || {}) }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const randomize = () => setF((p) => ({ ...p, ...randomVitals(p.last), ...normalExtra() }));
   useEffect(() => { setF((p) => (p.weight || p.sbp1 ? p : { ...p, ...randomVitals(p.last), ...normalExtra() })); }, []); // เติมค่าปกติอัตโนมัติจากผลมารับบริการล่าสุด
   const age = ageFromBirth(f.birthDate, f.screenDate ? new Date(f.screenDate) : new Date()); const bmi = calcBmi(f.weight, f.height);
+  useEffect(() => { // พิมพ์/กรอกเลขบัตรครบ 13 หลัก → ตรวจประวัติใน JHCIS/แอป ทันที
+    const cid = f.cid.replace(/\D/g, ''); if (cid.length !== 13 || !validCid(cid)) return undefined; let live = true;
+    hepTargetStatus({ cid }).then((r) => { const x = r?.found; if (!live || !x || !(x.b || x.c)) return; onDup({ ...x, name: x.name || f.name });
+      setF((p) => (p.cid.replace(/\D/g, '') !== cid ? p : { ...p, lockB: p.lockB || !!x.b, lockC: p.lockC || !!x.c, hbsag: x.b ? '' : p.hbsag, hcv: x.c ? '' : p.hcv })); }).catch(() => {});
+    return () => { live = false; };
+  }, [f.cid]); // eslint-disable-line react-hooks/exhaustive-deps
   const outside = f.birthDate && f.birthDate >= '1992-01-01';
   const save = async () => {
     const cid = f.cid.replace(/\D/g, '');
@@ -76,9 +100,13 @@ function HepForm({ villages, init, rows, onClose, onSaved }) {
     if (!f.hbsag && !f.hcv) return setErr('กดผลตรวจอย่างน้อย 1 รายการ (บี หรือ ซี)');
     if (!(Number(f.weight) > 0 && Number(f.height) > 0 && Number(f.sbp1) > 0 && Number(f.dbp1) > 0)) return setErr('กรอกน้ำหนัก ส่วนสูง และความดันโลหิต (หรือกด “สุ่มค่าปกติ”)');
     const dupB = f.hbsag && (rows || []).find((r) => r.cid === cid && (r.hbsag === 'neg' || r.hbsag === 'pos')); const dupC = f.hcv && (rows || []).find((r) => r.cid === cid && (r.hcv === 'neg' || r.hcv === 'pos'));
+    if (f.lockB && f.lockC) { onDup({ name: f.name, b: 'x', c: 'x' }); return setErr('รายนี้ตรวจ บี และ ซี ไปแล้วทั้งคู่ — ไม่อนุญาตให้บันทึกซ้ำ'); }
+    if (dupB || dupC) { onDup({ name: f.name, b: dupB ? 'app' : '', c: dupC ? 'app' : '', dB: dupB?.screenDate, dC: dupC?.screenDate }); }
     if (dupB || dupC) return setErr(`รายนี้มีผล ${dupB ? 'บี' : ''}${dupB && dupC ? ' และ ' : ''}${dupC ? 'ซี' : ''} บันทึกไว้แล้ว (ตรวจครั้งเดียวตลอดชีวิต) — เอาปุ่มนั้นออกเป็น “ไม่ตรวจ”`);
     setBusy(true); setErr('');
     try {
+      const chk = (await hepTargetStatus({ cid }).catch(() => null))?.found; // ตรวจซ้ำกับ JHCIS อีกรอบก่อนบันทึก
+      if (chk && ((f.hbsag && chk.b) || (f.hcv && chk.c))) { onDup({ ...chk, name: chk.name || f.name }); setBusy(false); return setErr('มีผลตรวจรายการนี้ที่เคยบันทึกไว้แล้ว — ไม่อนุญาตให้บันทึกซ้ำ'); }
       const { last: _l, lockB: _b, lockC: _c, ...rest } = f; const ph = String(f.phone || '').replace(/\D/g, '');
       const data = { ...rest, cid, name: f.name.trim(), age, bmi, program: 'hep', jhcis: 'pending', screenedBy: profile?.name || profile?.email || '', createdAt: serverTimestamp(), phone: ph,
         authen: { status: 'requested', auto: true, phone: ph, requestedBy: profile?.name || profile?.email || '', requestedAt: serverTimestamp() } };
@@ -211,7 +239,7 @@ function RecordTab({ st, load, villages, v, setV, onPick, onManual }) {
           {!st?.people ? <Spinner /> : !shown.length ? <div className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">{all.length ? 'ไม่พบรายชื่อตามเงื่อนไข' : 'ยังไม่มีรายชื่อของหมู่นี้'}</div> : (
             <ul className="divide-y">{shown.slice(0, 200).map((p) => (
               <li key={p.id}>
-                <button type="button" disabled={!!(p.b && p.c)} onClick={() => onPick(p)} className={`flex w-full items-center gap-3 py-2.5 text-left ${p.b && p.c ? 'cursor-default' : 'active:bg-amber-50'}`}>
+                <button type="button" onClick={() => onPick(p)} className="flex w-full items-center gap-3 py-2.5 text-left active:bg-amber-50">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-100 text-lg">{p.b && p.c ? '✅' : '🧑'}</span>
                   <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-slate-500">อายุ {ageOf(p.birth)} ปี · บ้านเลขที่ {p.hno || '-'} · {p.mask || 'ไม่มีเลขบัตร'}</span></span>
                   <span className="flex flex-col items-end gap-1">{chip(p.b, 'บี')}{chip(p.c, 'ซี')}</span>
@@ -228,11 +256,11 @@ const Grp = ({ title, c, children }) => <div className={`min-w-[15rem] max-w-ful
 
 export default function HepScreening() {
   const villages = useVillages(); const { st, err, busy, load } = useStatus();
-  const [rows, setRows] = useState(null); const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [tab, setTab] = useState('overview'); const [v, setV] = useState(''); const [m, setM] = useState('');
+  const [rows, setRows] = useState(null); const [form, setForm] = useState(null); const [del, setDel] = useState(null); const [q, setQ] = useState(''); const [tab, setTab] = useState('overview'); const [v, setV] = useState(''); const [m, setM] = useState(''); const [dup, setDup] = useState(null);
   const authenWait = (rows || []).filter((r) => r.authen?.status === 'requested').length; const pendingJh = (rows || []).filter((r) => r.jhcis !== 'done').length;
   useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.program === 'hep').sort((a, b) => String(b.screenDate).localeCompare(String(a.screenDate)))), () => setRows([])), []);
   const list = useMemo(() => { const t = q.trim(); if (!t) return rows || []; if (/^\d/.test(t)) return (rows || []).filter((r) => String(r.cid || '').includes(t.replace(/\D/g, ''))); return searchPeople(rows || [], t, (r) => r.name, 200); }, [rows, q]);
-  const pick = (p) => setForm({ cid: p.cid || '', name: p.name, birthDate: p.birth || '', villageNo: v, houseNo: p.hno || '', last: p.last || '', phone: p.phone || '', lockB: !!p.b, lockC: !!p.c });
+  const pick = (p) => { if (p.b || p.c) setDup({ name: p.name, b: p.b, c: p.c, dB: p.dB, dC: p.dC }); if (p.b && p.c) return; setForm({ cid: p.cid || '', name: p.name, birthDate: p.birth || '', villageNo: v, houseNo: p.hno || '', last: p.last || '', phone: p.phone || '', lockB: !!p.b, lockC: !!p.c }); };
   const goRecord = (no) => { setV(no); setTab('record'); };
   const TABS = [['overview', '🧪 ภาพรวมรายหมู่บ้าน'], ['record', '📝 บันทึกผล'], ['records', `📋 รายการที่บันทึก / คิว JHCIS${rows ? ` (${rows.length})` : ''}`]];
   const chipR = (x, t) => x ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${x === 'pos' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}`}>{t} {resTxt(x)}</span> : null;
@@ -286,7 +314,8 @@ export default function HepScreening() {
       {m === 'jhcis' && <JhcisModal forceScreener villages={villages} rows={rows || []} onClose={() => setM('')} onAuthen={() => setM('authen')} />}
       {m === 'register' && <HepRegister villages={villages} onClose={() => setM('')} />}
       {m === 'report' && <HepReport rows={rows || []} villages={villages} initDay onClose={() => setM('')} />}
-      {form && <HepForm villages={villages} init={form} rows={rows} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
+      {form && <HepForm villages={villages} init={form} rows={rows} onDup={setDup} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(v); }} />}
+      {dup && <DupNotice info={dup} onClose={() => setDup(null)} />}
       {del && <ConfirmDialog message={`${del.name} — ลบแล้วกู้คืนไม่ได้`} onCancel={() => setDel(null)} onConfirm={async () => { await deleteDoc(doc(db, 'ncdScreenings', del.id)); await writeAudit({ action: 'delete', module: 'hep-screening', label: del.name }); setDel(null); load(v); }} />}
     </div>
   );
