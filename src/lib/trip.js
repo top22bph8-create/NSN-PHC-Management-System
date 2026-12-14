@@ -13,9 +13,13 @@ export const FUND_VILLAGES = VILLAGES.filter((v) => v.no !== 0);
 export const villageName = (moo) => VILLAGES.find((v) => String(v.no) === String(moo))?.name || '';
 
 // กลุ่มผู้เดินทาง: เจ้าหน้าที่ รพ.สต. = 'staff' · อสม. แยกตามหมู่ที่
-export const gKey = (t) => (t.group === 'staff' ? 'staff' : String(t.moo || '?'));
-export const gLabel = (k) => (k === 'staff' ? 'เจ้าหน้าที่ รพ.สต.' : k === '?' ? 'อสม. (ไม่ระบุหมู่)' : `อสม. หมู่ ${k}${villageName(k) ? ` ${villageName(k)}` : ''}`);
-export const gOrder = (k) => (k === 'staff' ? -1 : k === '?' ? 999 : Number(k) || 998);
+export const TTYPES = ['โควต้า', 'ตัวแทน อสม.', 'ผู้ใหญ่บ้าน', 'ผู้ติดตาม', 'นายกเทศมนตรี', 'เจ้าหน้าที่เทศบาล', 'ผู้ติดตามเจ้าหน้าที่', 'ผู้ร่วมเดินทางอื่น'];
+export const TYPE_GROUP = { 'โควต้า': 'vhv', 'ตัวแทน อสม.': 'vhv', 'ผู้ใหญ่บ้าน': 'vhv', 'ผู้ติดตาม': 'vhv', 'นายกเทศมนตรี': 'other', 'เจ้าหน้าที่เทศบาล': 'other', 'ผู้ติดตามเจ้าหน้าที่': 'staff', 'ผู้ร่วมเดินทางอื่น': 'other' };
+export const tLabel = (t) => t.ttype || (t.group === 'staff' ? 'เจ้าหน้าที่ รพ.สต.' : 'โควต้า');
+export const isNoFund = (k) => k === 'staff' || k === 'other';
+export const gKey = (t) => (t.group === 'staff' ? 'staff' : t.group === 'other' ? 'other' : String(t.moo || '?'));
+export const gLabel = (k) => (k === 'staff' ? 'เจ้าหน้าที่ รพ.สต.' : k === 'other' ? 'เทศบาล/ผู้ร่วมเดินทางอื่น' : k === '?' ? 'อสม. (ไม่ระบุหมู่)' : `อสม. หมู่ ${k}${villageName(k) ? ` ${villageName(k)}` : ''}`);
+export const gOrder = (k) => (k === 'staff' ? -1 : k === 'other' ? 990 : k === '?' ? 999 : Number(k) || 998);
 export const ageOf = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
   const t = new Date(); let a = t.getFullYear() - Number(m[1]); if (t.getMonth() + 1 < Number(m[2]) || (t.getMonth() + 1 === Number(m[2]) && t.getDate() < Number(m[3]))) a -= 1;
@@ -33,7 +37,7 @@ export function summarizeTrip(travelers, payments, cfg) {
   travelers.forEach((t) => { const g = get(gKey(t)); g.count += 1; if (t.paid) g.paid += 1; if (t.boarded) g.boarded += 1; if (t.idCard) g.insured += 1; });
   payments.forEach((p) => { const g = get(p.kind === 'village' ? String(p.moo || '?') : String(p.moo || 'staff')); if (p.kind === 'village') g.fundReceived += num(p.amount); else g.remitted += num(p.amount); });
   const rows = [...m.values()].sort((a, b) => gOrder(a.key) - gOrder(b.key));
-  rows.forEach((g) => { g.expectedFee = g.count * fee; g.collected = g.paid * fee; g.fundExpected = g.key === 'staff' ? 0 : fund; g.toRemit = g.collected - g.remitted; g.fundLeft = g.fundExpected - g.fundReceived; });
+  rows.forEach((g) => { g.expectedFee = g.count * fee; g.collected = g.paid * fee; g.fundExpected = isNoFund(g.key) ? 0 : fund; g.toRemit = g.collected - g.remitted; g.fundLeft = g.fundExpected - g.fundReceived; });
   const T = rows.reduce((a, g) => { Object.keys(g).forEach((k) => { if (typeof g[k] === 'number') a[k] = (a[k] || 0) + g[k]; }); return a; }, {});
   return { rows, total: T };
 }

@@ -9,7 +9,7 @@ import { fmtBaht, fmtDate, todayStr } from '../lib/thai';
 import { fullName } from '../lib/people';
 import { exportXlsx } from '../lib/exportFile';
 import { writeAudit } from '../lib/audit';
-import { FUND_VILLAGES, TRIP_DEFAULT, ageOf, gKey, gLabel, gOrder, openTripPrint, summarizeTrip, villageName } from '../lib/trip';
+import { FUND_VILLAGES, TRIP_DEFAULT, TTYPES, TYPE_GROUP, ageOf, gKey, gLabel, gOrder, isNoFund, openTripPrint, summarizeTrip, tLabel, villageName } from '../lib/trip';
 import ThaiDateInput from '../components/ThaiDateInput';
 import { Badge, EmptyState, ErrorState, Modal, Spinner, Toast } from '../components/ui';
 import { PageHeader } from '../components/Logo';
@@ -63,8 +63,8 @@ const Tile = ({ label, value, sub, tone }) => (
 const Bar = ({ v, max, cls = 'bg-sky-500' }) => <div className="h-2.5 w-full rounded-full bg-slate-100"><div className={`h-2.5 rounded-full ${cls}`} style={{ width: `${max ? Math.min(100, (v / max) * 100) : 0}%` }} /></div>;
 
 function Dash({ cfg, list, sum, payments }) {
-  const T = sum.total; const vhv = list.filter((t) => t.group !== 'staff').length; const staff = list.length - vhv;
-  const maxC = Math.max(1, ...sum.rows.map((g) => g.count)); const fundV = sum.rows.filter((g) => g.key !== 'staff');
+  const T = sum.total; const vhv = list.filter((t) => t.group === 'vhv').length; const staff = list.filter((t) => t.group === 'staff').length; const other = list.length - vhv - staff;
+  const maxC = Math.max(1, ...sum.rows.map((g) => g.count)); const fundV = sum.rows.filter((g) => !isNoFund(g.key));
   const fundDone = fundV.filter((g) => g.fundReceived >= g.fundExpected && g.fundExpected > 0).length;
   const seats = (cfg.buses || []).reduce((a, b) => a + (Number(b.seats) || 0), 0);
   return (
@@ -73,16 +73,20 @@ function Dash({ cfg, list, sum, payments }) {
         <h2 className="mb-2 text-lg font-extrabold text-slate-800">👥 แดชบอร์ดผู้เดินทาง</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Tile label="ผู้เดินทางทั้งหมด" value={`${list.length} คน`} sub={seats ? `ที่นั่งรถ ${seats} · ว่าง ${seats - list.length}` : ''} tone="bg-sky-50 text-sky-800 ring-sky-200" />
-          <Tile label="อสม." value={`${vhv} คน`} tone="bg-emerald-50 text-emerald-800 ring-emerald-200" />
+          <Tile label="อสม./ผู้ใหญ่บ้าน/ผู้ติดตามหมู่บ้าน" value={`${vhv} คน`} sub={`เทศบาล/อื่น ๆ ${other} คน`} tone="bg-emerald-50 text-emerald-800 ring-emerald-200" />
           <Tile label="เจ้าหน้าที่ รพ.สต." value={`${staff} คน`} tone="bg-violet-50 text-violet-800 ring-violet-200" />
           <Tile label="ข้อมูลประกันครบ (มีเลขบัตร)" value={`${T.insured || 0}/${list.length}`} tone="bg-amber-50 text-amber-800 ring-amber-200" />
           <Tile label="ขึ้นรถแล้ว" value={`${T.boarded || 0}/${list.length}`} tone="bg-rose-50 text-rose-800 ring-rose-200" />
         </div>
         <div className="card mt-3 p-4">
+          <div className="mb-2 text-sm font-bold text-slate-700">จำนวนผู้เดินทางแยกตามประเภท</div>
+          <div className="flex flex-wrap gap-2">{[...new Set([...TTYPES, 'เจ้าหน้าที่ รพ.สต.'])].map((ty) => { const n = list.filter((t) => tLabel(t) === ty).length; return n ? <span key={ty} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">{ty} <b className="text-sky-700">{n}</b></span> : null; })}</div>
+        </div>
+        <div className="card mt-3 p-4">
           <div className="mb-2 text-sm font-bold text-slate-700">จำนวนผู้เดินทางแยกตามกลุ่ม/หมู่บ้าน</div>
           <div className="space-y-2">
-            {sum.rows.filter((g) => g.count || g.key !== 'staff').map((g) => (
-              <div key={g.key} className="grid grid-cols-[minmax(0,13rem)_1fr_4rem] items-center gap-3 text-sm"><span className="truncate font-semibold text-slate-700">{g.label}</span><Bar v={g.count} max={maxC} cls={g.key === 'staff' ? 'bg-violet-500' : 'bg-emerald-500'} /><span className="text-right font-bold">{g.count} คน</span></div>
+            {sum.rows.filter((g) => g.count || !isNoFund(g.key)).map((g) => (
+              <div key={g.key} className="grid grid-cols-[minmax(0,13rem)_1fr_4rem] items-center gap-3 text-sm"><span className="truncate font-semibold text-slate-700">{g.label}</span><Bar v={g.count} max={maxC} cls={isNoFund(g.key) ? 'bg-violet-500' : 'bg-emerald-500'} /><span className="text-right font-bold">{g.count} คน</span></div>
             ))}
           </div>
         </div>
@@ -100,7 +104,7 @@ function Dash({ cfg, list, sum, payments }) {
             <thead><tr className="bg-slate-50 text-left text-xs text-slate-600"><th className="p-2">กลุ่ม/หมู่บ้าน</th><th className="p-2 text-center">ผู้เดินทาง</th><th className="p-2 text-right">ควรเก็บ</th><th className="p-2 text-right">เก็บแล้ว</th><th className="p-2 text-right">นำส่งแล้ว</th><th className="p-2 text-right">รอนำส่ง</th><th className="p-2 text-right">เงินหมู่บ้านส่งแล้ว</th><th className="p-2 text-right">ค้างส่ง</th></tr></thead>
             <tbody>
               {sum.rows.map((g) => (
-                <tr key={g.key} className="border-t border-slate-100"><td className="p-2 font-semibold">{g.label}</td><td className="p-2 text-center">{g.count}</td><td className="p-2 text-right">{bahtI(g.expectedFee)}</td><td className="p-2 text-right">{bahtI(g.collected)}</td><td className="p-2 text-right text-emerald-700">{bahtI(g.remitted)}</td><td className={`p-2 text-right ${g.toRemit > 0 ? 'font-bold text-amber-700' : ''}`}>{bahtI(g.toRemit)}</td><td className="p-2 text-right">{g.key === 'staff' ? '-' : bahtI(g.fundReceived)}</td><td className={`p-2 text-right ${g.fundLeft > 0 ? 'font-bold text-red-600' : 'text-emerald-700'}`}>{g.key === 'staff' ? '-' : g.fundLeft > 0 ? bahtI(g.fundLeft) : 'ครบ'}</td></tr>
+                <tr key={g.key} className="border-t border-slate-100"><td className="p-2 font-semibold">{g.label}</td><td className="p-2 text-center">{g.count}</td><td className="p-2 text-right">{bahtI(g.expectedFee)}</td><td className="p-2 text-right">{bahtI(g.collected)}</td><td className="p-2 text-right text-emerald-700">{bahtI(g.remitted)}</td><td className={`p-2 text-right ${g.toRemit > 0 ? 'font-bold text-amber-700' : ''}`}>{bahtI(g.toRemit)}</td><td className="p-2 text-right">{isNoFund(g.key) ? '-' : bahtI(g.fundReceived)}</td><td className={`p-2 text-right ${g.fundLeft > 0 ? 'font-bold text-red-600' : 'text-emerald-700'}`}>{isNoFund(g.key) ? '-' : g.fundLeft > 0 ? bahtI(g.fundLeft) : 'ครบ'}</td></tr>
               ))}
               <tr className="border-t-2 border-slate-300 bg-slate-50 font-extrabold"><td className="p-2">รวม</td><td className="p-2 text-center">{T.count}</td><td className="p-2 text-right">{bahtI(T.expectedFee)}</td><td className="p-2 text-right">{bahtI(T.collected)}</td><td className="p-2 text-right">{bahtI(T.remitted)}</td><td className="p-2 text-right">{bahtI(T.toRemit)}</td><td className="p-2 text-right">{bahtI(T.fundReceived)}</td><td className="p-2 text-right">{bahtI(Math.max(0, T.fundLeft))}</td></tr>
             </tbody>
@@ -128,13 +132,14 @@ function People({ list, cfg, writable, say }) {
       </div>
       {!shown.length ? <EmptyState title="ยังไม่มีผู้เดินทาง" hint="กด “เลือก อสม. จากทะเบียน” แล้วติ๊กชื่อ อสม. ที่จะเดินทาง" /> : (
         <div className="card overflow-x-auto p-2">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead><tr className="bg-slate-50 text-left text-xs text-slate-600"><th className="w-10 p-2">ที่</th><th className="p-2">ชื่อ - สกุล</th><th className="p-2">กลุ่ม</th><th className="p-2">เบอร์โทร</th><th className="p-2 text-center">เลขบัตร</th><th className="p-2 text-center">จ่าย {bahtI(cfg.fee)}</th><th className="w-20 p-2" /></tr></thead>
+          <table className="w-full min-w-[860px] text-sm">
+            <thead><tr className="bg-slate-50 text-left text-xs text-slate-600"><th className="w-10 p-2">ที่</th><th className="p-2">ชื่อ - สกุล</th><th className="p-2">กลุ่ม</th><th className="p-2">ประเภท</th><th className="p-2">เบอร์โทร</th><th className="p-2 text-center">เลขบัตร</th><th className="p-2 text-center">จ่าย {bahtI(cfg.fee)}</th><th className="w-20 p-2" /></tr></thead>
             <tbody>
               {shown.map((t, i) => (
                 <tr key={t.id} className="border-t border-slate-100">
                   <td className="p-2 text-slate-400">{i + 1}</td><td className="p-2 font-semibold">{t.name}</td>
-                  <td className="p-2 text-xs"><Badge className={t.group === 'staff' ? 'bg-violet-100 text-violet-700' : 'bg-emerald-100 text-emerald-700'}>{gLabel(gKey(t))}</Badge></td>
+                  <td className="p-2 text-xs"><Badge className={t.group === 'staff' ? 'bg-violet-100 text-violet-700' : t.group === 'other' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}>{gLabel(gKey(t))}</Badge></td>
+                  <td className="p-2 text-xs">{tLabel(t)}{t.ttype === 'ตัวแทน อสม.' && <div className={t.substituteFor ? 'font-semibold text-sky-700' : 'font-semibold text-red-600'}>{t.substituteFor ? `แทน ${t.substituteFor}` : 'ยังไม่ระบุว่าแทนใคร'}</div>}</td>
                   <td className="p-2">{t.phone || <span className="text-amber-600">ไม่มี</span>}</td>
                   <td className="p-2 text-center">{t.idCard ? '✓' : <span className="text-amber-600">ไม่มี</span>}</td>
                   <td className="p-2 text-center"><input type="checkbox" className="h-5 w-5" checked={!!t.paid} disabled={!writable} onChange={(e) => upd(t, { paid: e.target.checked, paidAt: e.target.checked ? todayStr() : '' })} /></td>
@@ -166,7 +171,7 @@ function PickModal({ kind, list, onClose, say }) {
     const pick = rows.filter((r) => sel.has(r.id) && !have.has(r.id)); if (!pick.length) return; setBusy(true);
     try {
       const b = writeBatch(db);
-      pick.forEach((r) => { const v = r.v; b.set(doc(collection(db, 'tripTravelers')), { group: kind, refId: r.id, name: r.name, idCard: clean(v.idCard), birthday: v.birthday || '', moo: kind === 'vhv' ? r.moo : '', village: kind === 'vhv' ? clean(v.village) || villageName(r.moo) : '', phone: clean(v.phone), position: clean(v.position || v.vhvPosition), paid: false, boarded: false, bus: '', createdAt: serverTimestamp() }); });
+      pick.forEach((r) => { const v = r.v; b.set(doc(collection(db, 'tripTravelers')), { group: kind, ttype: kind === 'vhv' ? 'โควต้า' : '', substituteFor: '', refId: r.id, name: r.name, idCard: clean(v.idCard), birthday: v.birthday || '', moo: kind === 'vhv' ? r.moo : '', village: kind === 'vhv' ? clean(v.village) || villageName(r.moo) : '', phone: clean(v.phone), position: clean(v.position || v.vhvPosition), paid: false, boarded: false, bus: '', createdAt: serverTimestamp() }); });
       await b.commit(); say({ text: `เพิ่มผู้เดินทาง ${pick.length} คนแล้ว` }); onClose();
     } catch (e) { say({ type: 'error', text: e.message }); setBusy(false); }
   };
@@ -196,14 +201,22 @@ function PickModal({ kind, list, onClose, say }) {
 }
 
 function EditModal({ t, onClose, say }) {
-  const [f, setF] = useState({ group: 'vhv', name: '', moo: '', phone: '', idCard: '', birthday: '', beneficiary: '', beneficiaryPhone: '', ...(t || {}) }); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ group: 'vhv', ttype: 'โควต้า', name: '', moo: '', phone: '', idCard: '', birthday: '', beneficiary: '', beneficiaryPhone: '', substituteFor: '', ...(t || {}) });
+  const [busy, setBusy] = useState(false); const [vhvs, setVhvs] = useState([]);
+  useEffect(() => onSnapshot(collection(db, 'reg-vhv'), (s) => setVhvs(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const tsel = f.group === 'staff' && !f.ttype ? '__staff' : f.ttype;
+  const pickType = (v) => (v === '__staff' ? setF({ ...f, ttype: '', group: 'staff', substituteFor: '' }) : setF({ ...f, ttype: v, group: TYPE_GROUP[v] || 'vhv', substituteFor: v === 'ตัวแทน อสม.' ? f.substituteFor : '' }));
+  const mooN = clean(f.moo).replace(/\D/g, '');
+  const subs = vhvs.filter((v) => (!mooN || String(v.moo || '').replace(/\D/g, '') === mooN) && v.vhvStatus !== 'พ้นสภาพ (ลาออก/ครบวาระ)').map((v) => fullName(v)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'th'));
   const save = async () => {
     if (!clean(f.name)) return say({ type: 'error', text: 'กรุณากรอกชื่อ-สกุล' });
     if (f.idCard && !/^\d{13}$/.test(clean(f.idCard))) return say({ type: 'error', text: 'เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก' });
+    if (f.ttype === 'ตัวแทน อสม.' && !clean(f.substituteFor)) return say({ type: 'error', text: 'ประเภท “ตัวแทน อสม.” ต้องระบุว่าแทน อสม. คนใด' });
     setBusy(true);
     try {
-      const d = { group: f.group, name: clean(f.name), moo: f.group === 'staff' ? '' : clean(f.moo).replace(/\D/g, ''), village: f.group === 'staff' ? '' : villageName(clean(f.moo).replace(/\D/g, '')) || f.village || '', phone: clean(f.phone), idCard: clean(f.idCard), birthday: f.birthday || '', beneficiary: clean(f.beneficiary), beneficiaryPhone: clean(f.beneficiaryPhone) };
+      const hasMoo = f.group === 'vhv';
+      const d = { group: f.group, ttype: f.ttype || '', substituteFor: f.ttype === 'ตัวแทน อสม.' ? clean(f.substituteFor) : '', name: clean(f.name), moo: hasMoo ? mooN : '', village: hasMoo ? villageName(mooN) || f.village || '' : '', phone: clean(f.phone), idCard: clean(f.idCard), birthday: f.birthday || '', beneficiary: clean(f.beneficiary), beneficiaryPhone: clean(f.beneficiaryPhone) };
       if (t) await updateDoc(doc(db, 'tripTravelers', t.id), d); else await addDoc(collection(db, 'tripTravelers'), { ...d, refId: '', paid: false, boarded: false, bus: '', createdAt: serverTimestamp() });
       onClose();
     } catch (e) { say({ type: 'error', text: e.message }); setBusy(false); }
@@ -211,8 +224,14 @@ function EditModal({ t, onClose, say }) {
   return (
     <Modal title={t ? 'แก้ไขข้อมูลผู้เดินทาง' : 'เพิ่มผู้เดินทางเอง'} onClose={onClose} footer={<button className="btn btn-primary w-full" disabled={busy} onClick={save}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} บันทึก</button>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">กลุ่ม<select className="input mt-1" value={f.group} onChange={set('group')}><option value="vhv">อสม.</option><option value="staff">เจ้าหน้าที่ รพ.สต.</option></select></label>
-        {f.group !== 'staff' && <label className="text-sm font-semibold">หมู่ที่<select className="input mt-1" value={f.moo} onChange={set('moo')}><option value="">เลือก</option>{FUND_VILLAGES.map((v) => <option key={v.no} value={v.no}>หมู่ {v.no} {v.name}</option>)}</select></label>}
+        <label className="text-sm font-semibold">ประเภทการเดินทาง<select className="input mt-1" value={tsel} onChange={(e) => pickType(e.target.value)}><option value="__staff">เจ้าหน้าที่ รพ.สต.</option>{TTYPES.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+        {f.group === 'vhv' && <label className="text-sm font-semibold">หมู่ที่<select className="input mt-1" value={f.moo} onChange={set('moo')}><option value="">เลือก</option>{FUND_VILLAGES.map((v) => <option key={v.no} value={v.no}>หมู่ {v.no} {v.name}</option>)}</select></label>}
+        {f.ttype === 'ตัวแทน อสม.' && (
+          <label className="text-sm font-semibold sm:col-span-2">แทน อสม. ท่านใด {!mooN && <span className="font-normal text-amber-600">(เลือกหมู่ที่ก่อนเพื่อกรองรายชื่อ)</span>}
+            <input className="input mt-1" list="trip-subs" placeholder="เลือกจากรายชื่อ อสม. หรือพิมพ์เอง" value={f.substituteFor} onChange={set('substituteFor')} />
+            <datalist id="trip-subs">{subs.map((n) => <option key={n} value={n} />)}</datalist>
+          </label>
+        )}
         <label className="text-sm font-semibold sm:col-span-2">ชื่อ - สกุล (รวมคำนำหน้า)<input className="input mt-1" value={f.name} onChange={set('name')} /></label>
         <label className="text-sm font-semibold">เบอร์โทรศัพท์<input className="input mt-1" inputMode="tel" value={f.phone} onChange={set('phone')} /></label>
         <label className="text-sm font-semibold">เลขบัตรประชาชน (ใช้ทำประกัน)<input className="input mt-1" inputMode="numeric" maxLength={13} value={f.idCard} onChange={set('idCard')} /></label>
@@ -249,15 +268,15 @@ function Money({ cfg, list, payments, sum, writable, say }) {
         <table className="w-full min-w-[900px] text-sm">
           <thead><tr className="bg-slate-50 text-left text-xs text-slate-600"><th className="p-2">กลุ่ม/หมู่บ้าน</th><th className="p-2 text-center">ผู้เดินทาง</th><th className="p-2 text-center">จ่ายแล้ว</th><th className="p-2 text-right">เก็บแล้ว</th><th className="p-2 text-right">นำส่งแล้ว</th><th className="p-2 text-right">รอนำส่ง</th><th className="p-2 text-right">เงินหมู่บ้านส่งแล้ว / ต้องส่ง</th>{writable && <th className="p-2" />}</tr></thead>
           <tbody>
-            {sum.rows.filter((g) => g.count || g.key !== 'staff').map((g) => (
+            {sum.rows.filter((g) => g.count || !isNoFund(g.key)).map((g) => (
               <tr key={g.key} className="border-t border-slate-100 align-middle">
                 <td className="p-2 font-semibold">{g.label}</td><td className="p-2 text-center">{g.count}</td><td className="p-2 text-center">{g.paid}/{g.count}</td><td className="p-2 text-right">{bahtI(g.collected)}</td><td className="p-2 text-right text-emerald-700">{bahtI(g.remitted)}</td>
                 <td className={`p-2 text-right ${g.toRemit > 0 ? 'font-bold text-amber-700' : ''}`}>{bahtI(g.toRemit)}</td>
-                <td className="p-2 text-right">{g.key === 'staff' ? '-' : <span className={g.fundLeft > 0 ? 'font-bold text-red-600' : 'font-bold text-emerald-700'}>{bahtI(g.fundReceived)} / {bahtI(g.fundExpected)}{g.fundLeft <= 0 && ' ✓'}</span>}</td>
+                <td className="p-2 text-right">{isNoFund(g.key) ? '-' : <span className={g.fundLeft > 0 ? 'font-bold text-red-600' : 'font-bold text-emerald-700'}>{bahtI(g.fundReceived)} / {bahtI(g.fundExpected)}{g.fundLeft <= 0 && ' ✓'}</span>}</td>
                 {writable && <td className="p-2 text-right"><div className="flex flex-wrap justify-end gap-1">
                   {g.count > 0 && <button className="btn btn-outline !px-2 !py-1 text-xs" onClick={() => markAll(g.key, g.paid < g.count)}>{g.paid < g.count ? 'ติ๊กจ่ายแล้วทั้งกลุ่ม' : 'ยกเลิกติ๊กจ่าย'}</button>}
                   <button className="btn btn-primary !px-2 !py-1 text-xs" onClick={() => setForm({ kind: 'person', moo: g.key, amount: Math.max(0, g.toRemit) })}>+ รับนำส่งค่าลงทะเบียน</button>
-                  {g.key !== 'staff' && <button className="btn btn-outline !px-2 !py-1 text-xs" onClick={() => setForm({ kind: 'village', moo: g.key, amount: Math.max(0, g.fundLeft) })}>+ รับเงินหมู่บ้าน</button>}
+                  {!isNoFund(g.key) && <button className="btn btn-outline !px-2 !py-1 text-xs" onClick={() => setForm({ kind: 'village', moo: g.key, amount: Math.max(0, g.fundLeft) })}>+ รับเงินหมู่บ้าน</button>}
                 </div></td>}
               </tr>
             ))}
@@ -345,14 +364,23 @@ function Reports({ cfg, list, payments, sum }) {
   const plain = (rows) => rows.filter((r) => !r.__group);
   const buses = cfg.buses?.length ? cfg.buses : [{ no: 1, name: 'รถคันที่ 1', seats: 40 }];
   const R = {
-    list: { name: 'รายชื่อผู้เดินทาง', head: ['ที่', 'ชื่อ - สกุล', 'กลุ่ม', 'หมู่ที่', 'เบอร์โทร', 'จ่ายค่าลงทะเบียน'], widths: [6, 30, 18, 8, 18, 20], al: ['c', '', '', 'c', '', 'c'], rows: () => byG((t) => [t.name, t.group === 'staff' ? 'เจ้าหน้าที่' : 'อสม.', t.moo || '-', t.phone || '', t.paid ? `จ่ายแล้ว ${bahtI(cfg.fee)}` : '']) },
+    list: { name: 'รายชื่อผู้เดินทาง', head: ['ที่', 'ชื่อ - สกุล', 'ประเภท', 'หมู่ที่', 'เบอร์โทร', 'จ่ายค่าลงทะเบียน', 'หมายเหตุ'], widths: [5, 25, 16, 7, 15, 16, 16], al: ['c', '', '', 'c', '', 'c', ''], rows: () => byG((t) => [t.name, tLabel(t), t.moo || '-', t.phone || '', t.paid ? `จ่ายแล้ว ${bahtI(cfg.fee)}` : '', t.substituteFor ? `แทน ${t.substituteFor}` : '']) },
     insure: { name: 'รายชื่อผู้เดินทางเพื่อทำประกันภัยการเดินทาง', head: ['ที่', 'ชื่อ - สกุล', 'เลขบัตรประชาชน', 'วันเกิด', 'อายุ', 'เบอร์โทร', 'ผู้รับผลประโยชน์', 'เบอร์ผู้รับ'], widths: [5, 24, 17, 12, 6, 13, 14, 9], al: ['c', '', 'c', 'c', 'c', '', '', ''], rows: () => byG((t) => [t.name, t.idCard || '', t.birthday ? fmtDate(t.birthday) : '', ageOf(t.birthday), t.phone || '', t.beneficiary || '', t.beneficiaryPhone || '']) },
   };
+  const subsList = list.filter((t) => t.ttype === 'ตัวแทน อสม.');
+  const subRows = () => subsList.map((t, i) => [i + 1, t.name, t.moo ? `หมู่ ${t.moo} ${villageName(t.moo)}` : '-', t.substituteFor || '(ยังไม่ระบุ)', t.phone || '']);
+  const SUBH = ['ที่', 'ชื่อผู้เดินทางแทน', 'หมู่บ้าน', 'เดินทางแทน อสม.', 'เบอร์โทร'];
+  const printSubs = () => openTripPrint({ cfg, sections: [{ title: 'รายชื่อตัวแทน อสม. (เดินทางแทน)', sub: `จำนวน ${subsList.length} คน`, head: SUBH, widths: [6, 28, 22, 28, 16], align: ['c', '', '', '', ''], rows: subRows() }] });
+  const expSubs = () => exportXlsx(subRows().map((r) => Object.fromEntries(SUBH.map((h, i) => [h, r[i]]))), 'ตัวแทน อสม.', 'รายชื่อตัวแทน อสม.เดินทางแทน');
+  const typeRows = () => [...new Set([...TTYPES, 'เจ้าหน้าที่ รพ.สต.'])].map((ty) => [ty, list.filter((t) => tLabel(t) === ty).length]).filter((r) => r[1]).map((r, i) => [i + 1, ...r]);
+  const TYH = ['ที่', 'ประเภทการเดินทาง', 'จำนวน (คน)'];
+  const printTypes = () => openTripPrint({ cfg, sections: [{ title: 'สรุปจำนวนผู้เดินทางแยกตามประเภท', sub: `รวม ${list.length} คน`, head: TYH, widths: [8, 62, 30], align: ['c', '', 'c'], rows: [...typeRows(), ['', 'รวม', list.length]] }] });
+  const expTypes = () => exportXlsx(typeRows().map((r) => Object.fromEntries(TYH.map((h, i) => [h, r[i]]))), 'สรุปประเภท', 'สรุปผู้เดินทางแยกประเภท');
   const exp = (k) => { const r = R[k]; exportXlsx(plain(numbered(r.rows())).map((row) => Object.fromEntries(r.head.map((h, i) => [h, row[i]]))), r.name, `${r.name}`); };
   const printOne = (k, land = false) => { const r = R[k]; openTripPrint({ cfg, land, sections: [{ title: r.name, sub: `จำนวน ${list.length} คน`, head: r.head, widths: r.widths, align: r.al, rows: numbered(r.rows()) }] }); };
   const boardSections = () => buses.map((b) => { const ts = list.filter((t) => String(t.bus) === String(b.no)); let n = 0; return { title: `เช็คชื่อขึ้นรถ — ${b.name}`, sub: `จำนวน ${ts.length} คน`, head: ['ที่', 'ชื่อ - สกุล', 'กลุ่ม/หมู่บ้าน', 'เบอร์โทร', 'ขาไป', 'ขากลับ', 'หมายเหตุ'], widths: [5, 26, 19, 14, 9, 9, 18], align: ['c', '', '', '', 'c', 'c', ''], rows: ts.map((t) => [++n, t.name, gLabel(gKey(t)).replace('อสม. ', ''), t.phone || '', '☐', '☐', '']) }; }).concat(list.some((t) => !t.bus) ? [{ title: 'เช็คชื่อขึ้นรถ — ยังไม่จัดรถ', head: ['ที่', 'ชื่อ - สกุล', 'กลุ่ม/หมู่บ้าน', 'เบอร์โทร', 'ขาไป', 'ขากลับ', 'หมายเหตุ'], widths: [5, 26, 19, 14, 9, 9, 18], align: ['c', '', '', '', 'c', 'c', ''], rows: list.filter((t) => !t.bus).map((t, i) => [i + 1, t.name, gLabel(gKey(t)), t.phone || '', '☐', '☐', '']) }] : []);
   const expBoard = () => exportXlsx(list.map((t, i) => ({ 'ที่': i + 1, 'ชื่อ - สกุล': t.name, 'กลุ่ม/หมู่บ้าน': gLabel(gKey(t)), 'เบอร์โทร': t.phone || '', 'รถคันที่': t.bus || '', 'ขึ้นรถ': t.boarded ? '✓' : '' })), 'เช็คชื่อขึ้นรถ', 'เช็คชื่อขึ้นรถ');
-  const finRows = () => sum.rows.filter((g) => g.count || g.remitted || g.fundReceived).map((g, i) => [i + 1, g.label, g.count, bahtI(g.expectedFee), bahtI(g.collected), bahtI(g.remitted), bahtI(g.toRemit), g.key === 'staff' ? '-' : bahtI(g.fundReceived), g.key === 'staff' ? '-' : g.fundLeft > 0 ? bahtI(g.fundLeft) : 'ครบ']);
+  const finRows = () => sum.rows.filter((g) => g.count || g.remitted || g.fundReceived).map((g, i) => [i + 1, g.label, g.count, bahtI(g.expectedFee), bahtI(g.collected), bahtI(g.remitted), bahtI(g.toRemit), isNoFund(g.key) ? '-' : bahtI(g.fundReceived), isNoFund(g.key) ? '-' : g.fundLeft > 0 ? bahtI(g.fundLeft) : 'ครบ']);
   const payRows = () => [...payments].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((p, i) => [i + 1, fmtDate(p.date), p.kind === 'village' ? 'เงินหมู่บ้าน' : 'ค่าลงทะเบียน', gLabel(p.kind === 'village' ? String(p.moo || '?') : p.moo || 'staff'), fmtBaht(p.amount), p.receiptNo || '', p.payer || '', p.receiver || '']);
   const printFin = () => openTripPrint({ cfg, land: true, sign: true, sections: [
     { title: 'รายงานสรุปการเก็บเงิน/นำส่งเงิน แยกตามกลุ่ม', head: ['ที่', 'กลุ่ม/หมู่บ้าน', 'ผู้เดินทาง', 'ควรเก็บ', 'เก็บแล้ว', 'นำส่งแล้ว', 'รอนำส่ง', 'เงินหมู่บ้านส่งแล้ว', 'ค้างส่ง'], widths: [5, 25, 9, 10, 10, 10, 10, 11, 10], align: ['c', '', 'c', 'r', 'r', 'r', 'r', 'r', 'r'], rows: [...finRows(), ['', 'รวม', sum.total.count, bahtI(sum.total.expectedFee), bahtI(sum.total.collected), bahtI(sum.total.remitted), bahtI(sum.total.toRemit), bahtI(sum.total.fundReceived), bahtI(Math.max(0, sum.total.fundLeft))]] },
@@ -363,6 +391,8 @@ function Reports({ cfg, list, payments, sum }) {
   return (
     <div className="space-y-2">
       <Row t="1. รายชื่อผู้เดินทาง" d="แยกเจ้าหน้าที่ รพ.สต. และ อสม. รายหมู่บ้าน พร้อมเบอร์โทรและสถานะจ่ายค่าลงทะเบียน" x={() => exp('list')} p={() => printOne('list')} />
+      <Row t="1.1 รายชื่อตัวแทน อสม. (เดินทางแทนใคร)" d={`ตัวแทน ${subsList.length} คน — ระบุชื่อ อสม. ที่เดินทางแทน`} x={expSubs} p={printSubs} />
+      <Row t="1.2 สรุปจำนวนผู้เดินทางแยกตามประเภท" d="โควต้า / ตัวแทน อสม. / ผู้ใหญ่บ้าน / นายกเทศมนตรี / เจ้าหน้าที่เทศบาล / ผู้ติดตาม ฯลฯ" x={expTypes} p={printTypes} />
       <Row t="2. รายงานส่งรายชื่อทำประกันภัยการเดินทาง" d="ชื่อ เลขบัตร วันเกิด อายุ เบอร์โทร ผู้รับผลประโยชน์ — ส่งบริษัทประกันภัย" x={() => exp('insure')} p={() => printOne('insure', true)} />
       <Row t="3. ใบเช็คชื่อขึ้นรถ" d="แยกรายคัน มีช่องติ๊กขาไป/ขากลับ (จัดรถที่แท็บ “เช็คชื่อขึ้นรถ”)" x={expBoard} p={() => openTripPrint({ cfg, sections: boardSections() })} />
       <Row t="4. รายงานการเก็บเงิน/นำส่งเงิน (สรุปแยกกลุ่ม + รายการรับเงิน)" d="ค่าลงทะเบียนคนละ 200 บาท และเงินหมู่บ้านละ 2,000 บาท — Excel ได้ 2 ไฟล์" x={expFin} p={printFin} />
