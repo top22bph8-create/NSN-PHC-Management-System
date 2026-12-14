@@ -14,6 +14,7 @@ import { calcDuration, fmtDate, todayStr } from '../lib/thai';
 import { groupOfPath } from '../config/menu';
 import { PageHeader } from '../components/Logo';
 import ThaiDateInput from '../components/ThaiDateInput';
+import VhvIdImport from '../components/VhvIdImport';
 import { Badge, ConfirmDialog, EmptyState, ErrorState, Modal, Spinner, Toast } from '../components/ui';
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -357,6 +358,7 @@ export default function PersonRegistry({ cfg }) {
   const [grp, setGrp] = useState('all');
   const [status, setStatus] = useState('all');
   const [form, setForm] = useState(null);
+  const [showIdImport, setShowIdImport] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -445,6 +447,7 @@ export default function PersonRegistry({ cfg }) {
           <div className="flex flex-wrap gap-2">
             {writable && <button className="btn bg-white text-slate-800 hover:bg-slate-50" onClick={() => setForm({})}><Plus className="h-4 w-4" /> เพิ่ม{cfg.noun}</button>}
             {writable && <button className="btn bg-white/90 text-slate-800 hover:bg-white" onClick={() => setShowImport(true)}><Upload className="h-4 w-4" /> นำเข้า Excel</button>}
+            {writable && cfg.key === 'reg-vhv' && <button className="btn bg-white/90 text-slate-800 hover:bg-white" onClick={() => setShowIdImport(true)}><Upload className="h-4 w-4" /> นำเข้าเลขบัตรจาก Excel</button>}
             <button className="btn bg-white/90 text-slate-800 hover:bg-white" onClick={doExport}><Download className="h-4 w-4" /> ส่งออก Excel</button>
             {cfg.report && <button className="btn bg-white/90 text-slate-800 hover:bg-white" onClick={doReport}><FileDown className="h-4 w-4" /> รายงาน/ทะเบียน</button>}
           </div>
@@ -557,6 +560,7 @@ export default function PersonRegistry({ cfg }) {
       <p className="mt-2 text-sm text-slate-500">แสดง {shown.length} จาก {rows?.length ?? 0} {cfg.unit}</p>
 
       {form && <PersonForm cfg={cfg} rows={rows || []} initial={form.id ? form : null} villageOf={villageOf} onClose={() => setForm(null)} say={say} />}
+      {showIdImport && <VhvIdImport onClose={() => setShowIdImport(false)} say={say} />}
       {showImport && <ImportModal cfg={cfg} rows={rows || []} onClose={() => setShowImport(false)} say={say} />}
       {toDelete && <ConfirmDialog message={`ลบ "${toDelete.namePrefix || ''}${toDelete.name}" ออกจาก${cfg.title}หรือไม่?`} busy={deleting} onConfirm={doDelete} onCancel={() => setToDelete(null)} />}
       <Toast toast={toast} onClose={() => setToast(null)} />

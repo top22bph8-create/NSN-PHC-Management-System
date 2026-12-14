@@ -1,7 +1,7 @@
 // งาน "เที่ยวปันสุข สุขใจ ไปกับ อสม. รพ.สต.บ้านหนองสนม" — ผู้เดินทาง · เก็บเงิน/นำส่งเงิน · เช็คชื่อขึ้นรถ · รายงาน · แดชบอร์ด
 import { useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
-import { Banknote, Bus, FileSpreadsheet, LayoutDashboard, Loader2, Plus, Printer, Search, Settings, Trash2, UserPlus, Users } from 'lucide-react';
+import { Banknote, Bus, FileSpreadsheet, LayoutDashboard, Loader2, Plus, Printer, Search, Settings, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { canWrite } from '../lib/roles';
@@ -11,6 +11,7 @@ import { exportXlsx } from '../lib/exportFile';
 import { writeAudit } from '../lib/audit';
 import { FUND_VILLAGES, TRIP_DEFAULT, TTYPES, TYPE_GROUP, ageOf, gKey, gLabel, gOrder, isNoFund, openTripPrint, summarizeTrip, tLabel, villageName } from '../lib/trip';
 import ThaiDateInput from '../components/ThaiDateInput';
+import VhvIdImport from '../components/VhvIdImport';
 import { Badge, EmptyState, ErrorState, Modal, Spinner, Toast } from '../components/ui';
 import { PageHeader } from '../components/Logo';
 
@@ -128,7 +129,7 @@ function People({ list, cfg, writable, say }) {
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-[12rem] flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input className="input !pl-10" placeholder="ค้นหาชื่อ/เบอร์/หมู่บ้าน" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select className="input !w-auto" value={g} onChange={(e) => setG(e.target.value)}><option value="">ทุกกลุ่ม ({list.length})</option>{keys.map((k) => <option key={k} value={k}>{gLabel(k)} ({list.filter((t) => gKey(t) === k).length})</option>)}</select>
-        {writable && <><button className="btn btn-primary" onClick={() => setModal('vhv')}><UserPlus className="h-4 w-4" /> เลือก อสม. จากทะเบียน</button><button className="btn btn-outline" onClick={() => setModal('staff')}><Plus className="h-4 w-4" /> เลือกเจ้าหน้าที่</button><button className="btn btn-outline" onClick={() => setModal('manual')}><Plus className="h-4 w-4" /> เพิ่มเอง</button></>}
+        {writable && <><button className="btn btn-outline" onClick={() => setModal('ids')}><Upload className="h-4 w-4" /> นำเข้าเลขบัตรจาก Excel</button><button className="btn btn-primary" onClick={() => setModal('vhv')}><UserPlus className="h-4 w-4" /> เลือก อสม. จากทะเบียน</button><button className="btn btn-outline" onClick={() => setModal('staff')}><Plus className="h-4 w-4" /> เลือกเจ้าหน้าที่</button><button className="btn btn-outline" onClick={() => setModal('manual')}><Plus className="h-4 w-4" /> เพิ่มเอง</button></>}
       </div>
       {!shown.length ? <EmptyState title="ยังไม่มีผู้เดินทาง" hint="กด “เลือก อสม. จากทะเบียน” แล้วติ๊กชื่อ อสม. ที่จะเดินทาง" /> : (
         <div className="card overflow-x-auto p-2">
@@ -141,7 +142,7 @@ function People({ list, cfg, writable, say }) {
                   <td className="p-2 text-xs"><Badge className={t.group === 'staff' ? 'bg-violet-100 text-violet-700' : t.group === 'other' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}>{gLabel(gKey(t))}</Badge></td>
                   <td className="p-2 text-xs">{tLabel(t)}{t.ttype === 'ตัวแทน อสม.' && <div className={t.substituteFor ? 'font-semibold text-sky-700' : 'font-semibold text-red-600'}>{t.substituteFor ? `แทน ${t.substituteFor}` : 'ยังไม่ระบุว่าแทนใคร'}</div>}</td>
                   <td className="p-2">{t.phone || <span className="text-amber-600">ไม่มี</span>}</td>
-                  <td className="p-2 text-center">{t.idCard ? '✓' : <span className="text-amber-600">ไม่มี</span>}</td>
+                  <td className="p-2 text-center">{t.idCard ? <span className="font-mono text-xs">{t.idCard}</span> : <span className="text-amber-600">ไม่มี</span>}</td>
                   <td className="p-2 text-center"><input type="checkbox" className="h-5 w-5" checked={!!t.paid} disabled={!writable} onChange={(e) => upd(t, { paid: e.target.checked, paidAt: e.target.checked ? todayStr() : '' })} /></td>
                   <td className="p-2 text-right whitespace-nowrap">{writable && <><button className="btn btn-outline !px-2 !py-1 text-xs" onClick={() => setModal({ edit: t })}>แก้ไข</button> <button className="text-red-500" onClick={() => del(t)} aria-label="ลบ"><Trash2 className="inline h-4 w-4" /></button></>}</td>
                 </tr>
@@ -151,6 +152,7 @@ function People({ list, cfg, writable, say }) {
         </div>
       )}
       {modal === 'vhv' && <PickModal kind="vhv" list={list} onClose={() => setModal(null)} say={say} />}
+      {modal === 'ids' && <VhvIdImport onClose={() => setModal(null)} say={say} />}
       {modal === 'staff' && <PickModal kind="staff" list={list} onClose={() => setModal(null)} say={say} />}
       {(modal === 'manual' || modal?.edit) && <EditModal t={modal?.edit} onClose={() => setModal(null)} say={say} />}
     </div>
