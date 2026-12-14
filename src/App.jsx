@@ -21,6 +21,7 @@ const PopExport = lazy(() => import('./pages/PopExport'));
 const PPFee = lazy(() => import('./pages/PPFee'));
 const NcdScreening = lazy(() => import('./pages/NcdScreening'));
 const IronProgram = lazy(() => import('./pages/IronProgram'));
+const TripPansuk = lazy(() => import('./pages/TripPansuk'));
 const HepScreening = lazy(() => import('./pages/HepScreening'));
 const NcdAsmPublic = lazy(() => import('./pages/NcdAsmPublic'));
 const IronAsmPublic = lazy(() => import('./pages/IronAsmPublic'));
@@ -236,6 +237,7 @@ function Shell() {
           <Route path="pop-export" element={<Guard module="pop-export"><PopExport /></Guard>} />
           <Route path="ncd-screening" element={<Guard module="ncd-screening"><NcdScreening /></Guard>} />
           <Route path="iron-program" element={<Guard module="iron-program"><IronProgram /></Guard>} />
+          <Route path="trip-pansuk" element={<Guard module="trip-pansuk"><TripPansuk /></Guard>} />
           <Route path="hep-screening" element={<Guard module="hep-screening"><HepScreening /></Guard>} />
           <Route path="pp-fee" element={<Guard module="pp-fee"><PPFee /></Guard>} />
           <Route path="pm-info" element={<Guard module="pm-info"><PmInfo /></Guard>} />

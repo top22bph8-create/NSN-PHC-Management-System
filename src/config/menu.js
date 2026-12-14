@@ -2,7 +2,7 @@ import {
   Home, Search, Inbox, Send, ScrollText, Wallet, Armchair, Package, Car, Activity, Users, Settings, CalendarDays, DatabaseBackup,
   ClipboardList, MapPinned, CalendarClock, Megaphone, ShoppingCart, FileSignature, HandCoins, Landmark, Receipt, FileStack,
   Award, KeyRound, Building2, Stethoscope, GraduationCap, HeartHandshake, Globe, Database, ClipboardCheck, Pill, ShieldPlus, IdCard, BadgeCheck, Store, Banknote, Calculator, ShieldCheck, FileBarChart, PersonStanding, Accessibility, Brain, Leaf, Ambulance, Droplets, CalendarCheck, BookOpenCheck, HeartPulse, BarChart3, FileCheck2, UserCheck, Biohazard, FolderOpen,
-  Star, MonitorSmartphone, FlaskConical,
+  Star, MonitorSmartphone, FlaskConical, Bus,
 } from 'lucide-react';
 
 export const REGISTRY_LINKS = [
@@ -128,6 +128,7 @@ export const GROUPS = [
     key: 'academic', title: 'งานวิชาการและงานสุขภาพภาคประชาชน', emoji: '🎓', icon: GraduationCap, tone: 'from-cyan-500 to-sky-600', soft: 'bg-cyan-50 text-cyan-700',
     items: [
       { key: 'reg-vhv', label: 'งานอาสาสมัครสาธารณสุขประจำหมู่บ้าน (อสม.)', path: '/reg-vhv', icon: HeartHandshake, emoji: '🦺', ready: true, module: 'reg-vhv', tone: 'from-emerald-600 to-lime-500', desc: 'ทะเบียนรายชื่อ อสม. แยกรายหมู่บ้าน เพิ่ม/แก้ไข/นำเข้า/ส่งออก Excel' },
+      { key: 'trip-pansuk', label: 'เที่ยวปันสุข สุขใจ ไปกับ อสม. รพ.สต.บ้านหนองสนม', path: '/trip-pansuk', icon: Bus, emoji: '🚌', ready: true, module: 'trip-pansuk', tone: 'from-sky-600 to-emerald-500', desc: 'ทะเบียนผู้เดินทาง (อสม./เจ้าหน้าที่) เก็บเงิน-นำส่งเงิน เช็คชื่อขึ้นรถ รายชื่อทำประกันภัย รายงาน Excel/PDF และแดชบอร์ด' },
     ],
   },
   {

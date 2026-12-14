@@ -69,7 +69,7 @@ service cloud.firestore {
     // ตั้งค่าระบบ
     match /settings/{id} {
       // settings/lineNotify เก็บ TOKEN สำหรับแจ้งเตือนไลน์ — ห้ามอ่านจากฝั่งไคลเอนต์เด็ดขาด (Cloud Function ใช้ Admin SDK อ่านได้อยู่แล้ว ไม่ผ่านกติกานี้)
-      allow read: if isActive() && id != 'lineNotify' && id != 'statsIngest' && id != 'ncdPublic';
+      allow read: if isActive() && id != 'lineNotify' && id != 'telemedSecret' && id != 'statsIngest' && id != 'ncdPublic';
       allow write: if hasRole(['super_admin']);
     }
     // สถิติบริการรายวันจาก JHCIS (ตัวเลขสรุปล้วนๆ ไม่มีข้อมูลผู้ป่วยรายบุคคล) — เขียนได้เฉพาะ Cloud Function (Admin SDK)
@@ -149,6 +149,10 @@ service cloud.firestore {
       allow read: if isActive();
       allow create, update, delete: if isActive();
     }
+    match /pmReceivableCases/{id} {
+      allow read: if isActive();
+      allow create, update, delete: if isActive();
+    }
     match /pmDistrictInputs/{id} {
       allow read: if isActive();
       allow create, update, delete: if isActive();
@@ -156,6 +160,16 @@ service cloud.firestore {
     match /serviceStats/{id} {
       allow read: if isActive();
       allow write: if false;
+    }
+    // รายชื่อผู้รับบริการรายวัน (ชื่อ/อายุ/หมู่บ้าน/สิทธิ/เลขบัตร) ส่งจากเครื่อง JHCIS ผ่าน Cloud Function เท่านั้น
+    match /serviceRoster/{id} {
+      allow read: if isActive();
+      allow write: if false;
+    }
+    // ตัวติดตามแผนงานปีงบ 2570 (WorkTracker)
+    match /workTrack/{id} {
+      allow read: if isActive();
+      allow create, update: if isActive();
     }
     // คลินิกแพทย์แผนไทย: เจ้าหน้าที่ที่ล็อกอินแก้ตั้งค่าคลินิกได้ (ไม่ต้องเป็น Super Admin)
     match /settings/thaiClinic {
@@ -225,6 +239,21 @@ service cloud.firestore {
       allow create, update, delete: if isActive();
     }
 
+    // Smart Home Visit (เยี่ยมบ้านรายครั้ง) และ Telemedicine — ข้อมูลสุขภาพรายบุคคล เฉพาะผู้ใช้ที่อนุมัติแล้ว
+    match /smartVisits/{id} {
+      allow read: if isActive();
+      allow create, update, delete: if isActive();
+    }
+    match /telemedicine/{id} {
+      allow read: if isActive();
+      allow create, update, delete: if isActive();
+      // แชท LINE ของนัด: อ่านได้เฉพาะเจ้าหน้าที่; เขียนผ่าน Cloud Function (Admin SDK) เท่านั้น
+      match /chat/{mid} {
+        allow read: if isActive();
+        allow write: if false;
+      }
+    }
+
     // ทะเบียนประกอบฎีกาและทะเบียนต่างๆ
     match /reg-orders/{id} {
       allow read: if isActive();
@@ -251,6 +280,10 @@ service cloud.firestore {
       allow read: if isActive();
       allow create, update, delete: if isActive();
     }
+    // เที่ยวปันสุข สุขใจ ไปกับ อสม.: ผู้เดินทาง / การรับนำส่งเงิน / ตั้งค่าทริป
+    match /tripTravelers/{id} { allow read, create, update, delete: if isActive(); }
+    match /tripPayments/{id} { allow read, create, update, delete: if isActive(); }
+    match /tripConfig/{id} { allow read, create, update, delete: if isActive(); }
     match /reg-vhv/{id} {
       allow read: if isActive();
       allow create, update, delete: if isActive();
@@ -288,7 +321,7 @@ service cloud.firestore {
     // คำขอ "ประมวลผลทันที" จากหน้ารายงาน (service/rights/pp/targets) และสถานะตัวรอรับคำสั่งบนเครื่อง JHCIS
     match /syncRequests/{id} {
       allow read: if isActive();
-      allow create, update: if isActive() && id in ['service', 'rights', 'pp', 'targets'];
+      allow create, update: if isActive() && id in ['service', 'rights', 'pp', 'targets', 'ncdimport', 'staffsync', 'authenqm'];
       allow delete: if false;
     }
     match /budgetEntries/{id} {
