@@ -20,6 +20,32 @@ const validCid = (r) => /^\d{13}$/.test(String(r.cid || '').replace(/\D/g, ''));
 const byVillage = (a, b) => (Number(a.villageNo) || 999) - (Number(b.villageNo) || 999) || String(a.name || '').localeCompare(String(b.name || ''), 'th');
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+
+// Claim Code ของรายที่เปิดสิทธิ์แล้ว: แสดงเลข (ดึงจาก QM อัตโนมัติ) หรือกรอกเองถ้า QM ไม่มี — เครื่อง JHCIS จะเติมลงวิสิตให้ (ทั้งตอนนำเข้า และรายที่นำเข้าไปแล้วด้วย claim-backfill)
+function ClaimBox({ r, who, onMsg }) {
+  const a = r.authen || {}; const [v, setV] = useState(''); const [busy, setBusy] = useState(false); const [edit, setEdit] = useState(false);
+  const code = v.trim().toUpperCase(); const okCode = /^[A-Z0-9]{6,20}$/.test(code);
+  const save = async () => {
+    if (!okCode) return onMsg('Claim Code ต้องเป็นตัวอักษรอังกฤษ/ตัวเลข 6–20 ตัว เช่น EP2641531317');
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, 'ncdScreenings', r.id), { 'authen.claimCode': code, 'authen.claimRight': 'กรอกเอง', 'authen.claimAt': serverTimestamp(), 'authen.claimManual': true, 'authen.claimBy': who, 'authen.claimWritten': deleteField() });
+      writeAudit({ action: 'update', module: 'ncd-screening', docId: r.id, label: `กรอก Claim Code เอง ${r.name}` }).catch(() => {});
+      onMsg(r.jhcis === 'done' ? `บันทึก Claim Code ของ ${r.name} แล้ว — รายนี้นำเข้า JHCIS ไปแล้ว ให้ดับเบิลคลิก claim-backfill.bat เพื่อเติมเลขลงวิสิต` : `บันทึก Claim Code ของ ${r.name} แล้ว — จะถูกใส่ลง JHCIS ตอนนำเข้า`);
+      setV(''); setEdit(false);
+    } catch (e) { onMsg(e.message || 'บันทึกไม่สำเร็จ'); } finally { setBusy(false); }
+  };
+  if (a.claimCode && !edit) return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs"><span className="rounded bg-violet-50 px-2 py-0.5 font-mono font-semibold text-violet-800">Claim Code {a.claimCode}</span>
+      {r.jhcis === 'done' && (a.claimWritten ? <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800">เติมลง JHCIS แล้ว</span> : <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-800">รอเติมลง JHCIS (claim-backfill.bat)</span>)}
+      <button type="button" className="text-slate-400 underline" onClick={() => setEdit(true)}>แก้</button></span>);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs"><span className="text-amber-700">ยังไม่มี Claim Code</span>
+      <input className="input !w-44 !py-1 font-mono text-xs uppercase" placeholder="กรอก เช่น EP2641531317" value={v} maxLength={20} onChange={(e) => setV(e.target.value.replace(/[^A-Za-z0-9]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
+      <button type="button" disabled={busy || !code} className="rounded-lg bg-white px-2 py-1 font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-50 disabled:opacity-50" onClick={save}>{busy ? '…' : 'บันทึก'}</button>
+      {edit && <button type="button" className="text-slate-400 underline" onClick={() => setEdit(false)}>ยกเลิก</button>}</span>);
+}
+
 export default function AuthenQueue({ rows, onClose, onImport }) {
   const { profile } = useAuth();
   const [tab, setTab] = useState('requested'); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState('');
@@ -170,6 +196,7 @@ export default function AuthenQueue({ rows, onClose, onImport }) {
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 pl-0 text-xs text-slate-500">
                   <span>รับบริการ {fmtDate(r.screenDate)} · ขอโดย {a.requestedBy || r.screenedBy || '-'} · โทร {a.phone || r.phone || '-'}</span>
+                  {a.status === 'opened' && <ClaimBox r={r} who={who} onMsg={setMsg} />}
                   {tab === 'requested' && <span className="ml-auto inline-flex gap-1.5">
                     <button type="button" disabled={busy === r.id || active} className="rounded-lg bg-white px-2 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50" onClick={() => mark(r, 'opened')}>เปิดสิทธิ์เองแล้ว</button>
                     <button type="button" disabled={busy === r.id || active} className="rounded-lg bg-white px-2 py-1 font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50" onClick={() => mark(r, 'cancelled')}><XCircle className="mr-0.5 inline h-3.5 w-3.5" />ยกเลิก</button>
