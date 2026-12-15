@@ -34,10 +34,28 @@ const EMPTY = () => ({ phone: '', cid: '', name: '', birthDate: '', villageNo: '
 const ST = { pending: ['รอส่งเข้าคิว', 'bg-slate-100 text-slate-700'], queued: ['อยู่ในคิว JHCIS', 'bg-sky-100 text-sky-800'], done: ['บันทึกใน JHCIS แล้ว', 'bg-emerald-100 text-emerald-800'], error: ['มีข้อผิดพลาด', 'bg-red-100 text-red-800'] };
 
 
+// ป๊อปอัพ: เคยได้รับบริการ/เรียกเก็บแล้วในปีงบนี้ — ไม่อนุญาตให้บันทึกซ้ำ (ปีงบประมาณนับจาก 1 ต.ค. ของทุกปี)
+function IronDupNotice({ info, fy, onClose }) {
+  return (
+    <Modal title="⚠️ เคยให้บริการในปีงบประมาณนี้แล้ว" onClose={onClose} footer={<button className="btn btn-primary w-full" onClick={onClose}>รับทราบ</button>}>
+      <div className="space-y-3 text-sm">
+        <p><b>{info.name || 'ผู้รับบริการรายนี้'}</b> เคยได้รับบริการโครงการสาวไทยแก้มแดง (ยาเสริมธาตุเหล็ก/Z13.0) ในปีงบประมาณนี้แล้ว เมื่อวันที่ <b className="text-red-700">{info.date ? fmtDate(info.date) : 'ไม่ทราบวันที่'}</b> <span className="text-xs text-slate-500">({info.status === 'jh' ? 'บันทึกใน JHCIS' : 'บันทึกในแอปนี้ (รอนำเข้า JHCIS)'})</span></p>
+        <p className="rounded-xl bg-red-50 p-3 text-red-800 ring-1 ring-red-200">🚫 ระบบ<b>ไม่อนุญาตให้บันทึกซ้ำ</b> เนื่องจากบริการนี้เบิกได้ <b>1 ครั้งต่อคนต่อปีงบประมาณ</b> (ปีงบประมาณนับจาก 1 ตุลาคม{fy ? ` — ปีนี้เริ่ม ${fmtDate(fy)}` : ''}) จะบันทึกใหม่ได้เมื่อเข้าสู่ปีงบประมาณถัดไป</p>
+      </div>
+    </Modal>
+  );
+}
+
 function IronForm({ villages, init, onClose, onSaved }) {
   const { profile } = useAuth();
   const [f, setF] = useState({ ...EMPTY(), ...(init || {}) }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [dup, setDup] = useState(null); const [fyS, setFyS] = useState('');
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+  useEffect(() => { // พิมพ์/เลือกเลขบัตรครบ 13 หลัก → ตรวจ JHCIS/แอปทันทีว่าได้รับบริการในปีงบนี้แล้วหรือยัง
+    const cid = String(f.cid || '').replace(/\D/g, ''); if (cid.length !== 13 || !validCid(cid)) return undefined; let live = true;
+    ironTargetStatus({ cid }).then((r) => { if (!live) return; setFyS(r?.fy || ''); if (r?.found) { setDup(r.found); setErr('รายนี้ได้รับบริการในปีงบประมาณนี้แล้ว — ไม่อนุญาตให้บันทึกซ้ำ'); } }).catch(() => {});
+    return () => { live = false; };
+  }, [f.cid]); // eslint-disable-line react-hooks/exhaustive-deps
   const randomize = () => setF((p) => ({ ...p, ...randomVitals(p.last) }));
   useEffect(() => { setF((p) => (p.weight || p.sbp1 ? p : { ...p, ...randomVitals(p.last) })); }, []); // เติมค่าปกติอัตโนมัติจากผลมารับบริการล่าสุด
   const age = ageFromBirth(f.birthDate, f.screenDate ? new Date(f.screenDate) : new Date());
@@ -52,6 +70,8 @@ function IronForm({ villages, init, onClose, onSaved }) {
     if (!(Number(f.ferrousQty) > 0 && Number(f.folicQty) > 0)) return setErr('จำนวนยาต้องมากกว่า 0');
     setBusy(true); setErr('');
     try {
+      const chk = (await ironTargetStatus({ cid }).catch(() => null)); // ตรวจซ้ำกับ JHCIS/แอปอีกรอบก่อนบันทึกจริง
+      if (chk?.found) { setFyS(chk.fy || ''); setDup(chk.found); setBusy(false); return setErr('รายนี้ได้รับบริการในปีงบประมาณนี้แล้ว — ไม่อนุญาตให้บันทึกซ้ำ'); }
       const { last: _l, ...fRest } = f; const data = { ...fRest, cid, name: f.name.trim(), sex: 'F', age, ageGroup: age <= 34 ? '15-34' : '35-59', bmi, program: 'iron', ferrousQty: Number(f.ferrousQty), folicQty: Number(f.folicQty),
         jhcis: 'pending', screenedBy: profile?.name || profile?.email || '', createdAt: serverTimestamp(),
         phone: String(f.phone || '').replace(/\D/g, ''), authen: { status: 'requested', auto: true, phone: String(f.phone || '').replace(/\D/g, ''), requestedBy: profile?.name || profile?.email || '', requestedAt: serverTimestamp() } };
@@ -62,6 +82,7 @@ function IronForm({ villages, init, onClose, onSaved }) {
   };
   const inp = 'input w-full';
   return (
+    <>
     <Modal wide title="🌸 บันทึก โครงการสาวไทยแก้มแดง" onClose={onClose}
       footer={<div className="space-y-2">{err && <div role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{err}</div>}<button className="btn btn-primary w-full" onClick={save} disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button></div>}>
       <div className="space-y-4">
@@ -76,6 +97,8 @@ function IronForm({ villages, init, onClose, onSaved }) {
         <IronFields onRandom={randomize} hasLast={hasLast(f.last)} f={f} set={set} bmi={bmi} />
       </div>
     </Modal>
+    {dup && <IronDupNotice info={dup} fy={fyS} onClose={() => setDup(null)} />}
+    </>
   );
 }
 
