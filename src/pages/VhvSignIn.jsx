@@ -16,7 +16,7 @@ import { EmptyState, ErrorState, Modal, Spinner, Toast } from '../components/ui'
 import { PageHeader } from '../components/Logo';
 
 const DEFAULT_ORG = 'รพ.สต.บ้านหนองสนม';
-const NEW = () => ({ title: '', place: '', orgName: DEFAULT_ORG, dateStart: todayStr(), dateEnd: todayStr(), timeStart: '08:30', timeEnd: '16:30', scope: 'all', excl: [], blankRows: 3, logoIds: ['default'], note: '', approver: '' });
+const NEW = () => ({ split: true, title: '', place: '', orgName: DEFAULT_ORG, dateStart: todayStr(), dateEnd: todayStr(), timeStart: '08:30', timeEnd: '16:30', scope: 'all', excl: [], blankRows: 3, logoIds: ['default'], note: '', approver: '' });
 const mooNum = (m) => { const n = parseInt(String(m ?? '').replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : 999; };
 const absLogo = () => { try { return new URL(logoUrl, window.location.href).href; } catch { return logoUrl; } };
 
@@ -42,6 +42,9 @@ function shrinkImage(file, max = 480) {
   });
 }
 
+// อยู่นอกคอมโพเนนต์ฟอร์ม เพื่อไม่ให้ถูกสร้างใหม่ทุกครั้งที่พิมพ์ (ไม่เช่นนั้นเคอร์เซอร์หลุดทุกตัวอักษร)
+const L = ({ children, t }) => <label className="block"><span className="mb-1 block text-sm font-semibold text-slate-700">{t}</span>{children}</label>;
+
 export default function VhvSignIn() {
   const { profile } = useAuth(); const writable = canWrite(profile.role, 'vhv-signin');
   const [sheets, setSheets] = useState(null); const [vhv, setVhv] = useState(null); const [logos, setLogos] = useState([]);
@@ -60,7 +63,7 @@ export default function VhvSignIn() {
 
   const namesOf = (sh) => (sh.scope === 'blank' ? [] : roster.filter((u) => (sh.scope === 'all' || String(u.moo) === String(sh.scope)) && !(sh.excl || []).includes(u.id)));
   const logoData = (sh) => (sh.logoIds || []).map((id) => (id === 'default' ? absLogo() : logos.find((l) => l.id === id)?.data)).filter(Boolean);
-  const print = (sh) => openVhvSignPrint({ ...sh, names: namesOf(sh), logos: logoData(sh) });
+  const print = (sh) => openVhvSignPrint({ ...sh, names: namesOf(sh), logos: logoData(sh), vnames: Object.fromEntries(VILLAGES.map((v) => [String(v.no), v.name])) });
 
   const save = async (form, id) => {
     const data = { ...form, updatedAt: serverTimestamp() };
@@ -88,7 +91,7 @@ export default function VhvSignIn() {
               <div className="text-lg font-bold text-slate-800">{sh.title}</div>
               <div className="mt-0.5 text-sm text-slate-600">{dateRangeText(sh.dateStart, sh.dateEnd)}{sh.timeStart ? ` · ${sh.timeStart}–${sh.timeEnd || ''} น.` : ''}</div>
               {sh.place && <div className="text-sm text-slate-500">📍 {sh.place}</div>}
-              <div className="mt-1 text-xs text-slate-500">{sh.scope === 'blank' ? 'เว้นว่างให้เขียนชื่อเอง' : sh.scope === 'all' ? 'อสม. ทุกหมู่บ้าน' : `อสม. หมู่ที่ ${sh.scope}`} · {n} ชื่อ + เว้นว่าง {sh.blankRows || 0} แถว · {d} วัน</div>
+              <div className="mt-1 text-xs text-slate-500">{sh.scope === 'blank' ? 'เว้นว่างให้เขียนชื่อเอง' : sh.scope === 'all' ? `อสม. ทุกหมู่บ้าน${sh.split ? ' (แยกรายหมู่)' : ''}` : `อสม. หมู่ที่ ${sh.scope}`} · {n} ชื่อ + เว้นว่าง {sh.blankRows || 0} แถว · {d} วัน</div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button className="btn btn-primary !py-1.5" onClick={() => print(sh)}><Printer className="h-4 w-4" /> พิมพ์ (ปก + แผ่นลงชื่อ)</button>
                 {writable && <><button className="btn btn-outline !py-1.5" onClick={() => setModal({ form: { ...NEW(), ...sh }, id: sh.id })}><Pencil className="h-4 w-4" /> แก้ไข</button>
@@ -114,12 +117,11 @@ function SheetForm({ init, id, roster, logos, onClose, onSave, onPrint, say }) {
   const toggle = (uid) => set('excl', (f.excl || []).includes(uid) ? f.excl.filter((x) => x !== uid) : [...(f.excl || []), uid]);
   const toggleLogo = (lid) => set('logoIds', (f.logoIds || []).includes(lid) ? f.logoIds.filter((x) => x !== lid) : [...(f.logoIds || []), lid]);
   const valid = f.title.trim() && f.dateStart && (!f.dateEnd || f.dateEnd >= f.dateStart) && days.length <= MAX_DAYS;
-  const clean = () => ({ title: f.title.trim(), place: (f.place || '').trim(), orgName: (f.orgName || DEFAULT_ORG).trim(), dateStart: f.dateStart, dateEnd: f.dateEnd || f.dateStart, timeStart: f.timeStart || '', timeEnd: f.timeEnd || '', scope: f.scope, excl: f.excl || [], blankRows: Math.max(0, Math.min(60, Number(f.blankRows) || 0)), logoIds: f.logoIds || [], note: (f.note || '').trim(), approver: (f.approver || '').trim() });
+  const clean = () => ({ title: f.title.trim(), place: (f.place || '').trim(), orgName: (f.orgName || DEFAULT_ORG).trim(), dateStart: f.dateStart, dateEnd: f.dateEnd || f.dateStart, timeStart: f.timeStart || '', timeEnd: f.timeEnd || '', scope: f.scope, split: !!f.split, excl: f.excl || [], blankRows: Math.max(0, Math.min(60, Number(f.blankRows) || 0)), logoIds: f.logoIds || [], note: (f.note || '').trim(), approver: (f.approver || '').trim() });
   const saveIt = async (thenPrint) => {
     setBusy(true);
     try { const c = clean(); await onSave(c, id); say({ text: 'บันทึกแล้ว' }); if (thenPrint) onPrint(c); onClose(); } catch (e) { say({ type: 'error', text: e.message || 'บันทึกไม่สำเร็จ' }); } finally { setBusy(false); }
   };
-  const L = ({ children, t }) => <label className="block"><span className="mb-1 block text-sm font-semibold text-slate-700">{t}</span>{children}</label>;
   return (
     <Modal wide title={id ? 'แก้ไขทะเบียนลงชื่อ' : 'สร้างทะเบียนลงชื่อใหม่'} onClose={onClose}
       footer={<><button className="btn btn-outline" onClick={() => onPrint(clean())} disabled={!valid}><Printer className="h-4 w-4" /> ดูตัวอย่าง/พิมพ์ (ไม่บันทึก)</button><button className="btn btn-outline" disabled={!valid || busy} onClick={() => saveIt(false)}>บันทึก</button><button className="btn btn-primary" disabled={!valid || busy} onClick={() => saveIt(true)}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} บันทึกและพิมพ์</button></>}>
@@ -145,6 +147,7 @@ function SheetForm({ init, id, roster, logos, onClose, onSave, onPrint, say }) {
               <option value="blank">ไม่ใส่ชื่อ (เว้นว่างให้เขียนเอง)</option></select></L>
             <L t="แถวว่างเพิ่มท้ายรายชื่อ (ให้ผู้ร่วมงานเพิ่มเติมเขียนเอง)"><input type="number" min={0} max={60} className="input" value={f.blankRows} onChange={(e) => set('blankRows', e.target.value)} /></L>
           </div>
+          {f.scope === 'all' && <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={!!f.split} onChange={(e) => set('split', e.target.checked)} /> พิมพ์แยกแผ่นรายหมู่บ้าน (แต่ละหมู่ขึ้นหน้าใหม่ ลำดับเริ่มที่ 1 และมีแถวว่างท้ายหมู่)</label>}
           {f.scope !== 'blank' && <>
             <button type="button" className="mt-2 text-sm font-semibold text-emerald-700 underline" onClick={() => setShowNames((v) => !v)}>{showNames ? 'ซ่อนรายชื่อ' : `เลือก/ตัดรายชื่อรายคน (ใช้ ${chosen} จาก ${scoped.length} คน)`}</button>
             {showNames && <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border bg-slate-50 p-2 text-sm">
