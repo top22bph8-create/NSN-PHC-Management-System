@@ -57,6 +57,7 @@ export const ACCESS = {
   'reg-mental': { read: ALL, write: ALL },
   'reg-vhv': { read: ALL, write: ALL },
   'trip-pansuk': { read: ALL, write: ALL },
+  'vhv-signin': { read: ALL, write: ALL },
   'unit-duty': { read: ALL, write: ALL },
   'service-stats': { read: ALL, write: [] },
   'pm-info': { read: ALL, write: ALL },

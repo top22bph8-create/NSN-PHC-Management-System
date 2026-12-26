@@ -87,14 +87,16 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
       if (!list.length) { setErr(which === 'done' ? 'ยังไม่มีผู้ที่ทำแล้วในขอบเขตนี้' : 'ไม่มีผู้ที่ยังไม่ทำในขอบเขตนี้ (หรือยังไม่ได้ซิงก์รายชื่อเป้าหมาย)'); return; }
       if (how === 'form') { const rs = list.map((p) => byId[p.appId]).filter(Boolean); if (!rs.length) { setErr('ผู้ที่ทำแล้วเป็นการทำใน JHCIS เดิม ไม่มีผลละเอียดในระบบนี้ จึงพิมพ์ตามแบบฟอร์มไม่ได้'); return; } openNcdFormPrint(rs); return; }
       const rec = (p) => (p.appId ? byId[p.appId] : null);
-      const base = (p) => ({ หมู่: p.moo, 'ชื่อ-สกุล': p.name, เพศ: p.sex === 'M' ? 'ชาย' : 'หญิง', อายุ: ageFromBirth(p.birth) ?? '', บ้านเลขที่: p.hno || '', 'เลขบัตร (ปิดบัง)': p.mask || '' });
+      const base = (p) => ({ 'ชื่อ-สกุล': p.name, บ้านเลขที่: p.hno || '', หมู่ที่: p.moo, เพศ: p.sex === 'M' ? 'ชาย' : 'หญิง', อายุ: ageFromBirth(p.birth) ?? '', 'เลขบัตร (ปิดบัง)': p.mask || '' });
       const data = list.map((p) => { const r = rec(p); return which === 'done'
         ? { ...base(p), ทำที่: p.jh ? 'JHCIS' : 'บันทึกในแอป', วันที่คัดกรอง: r?.screenDate || '', สรุปผล: r ? OVL[r.overall] || '' : '', ความดัน: r?.bpSys ? `${r.bpSys}/${r.bpDia}` : '', น้ำตาล: r?.glucose ?? '', BMI: r?.bmi ?? '', ผู้คัดกรอง: r?.screenedBy || r?.asmName || '' }
         : { ...base(p), สถานะ: 'ยังไม่ทำ', 'ผู้รับผิดชอบ/อสม.': '', 'วันที่นัด/หมายเหตุ': '' }; });
       const label = which === 'done' ? 'ผู้ที่ทำแล้ว' : 'ผู้ที่ยังไม่ทำ';
       if (how === 'xlsx') { const XLSX = await import('xlsx'); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), sheetName(label)); XLSX.writeFile(wb, `ncd-${which}-${rv ? `moo${rv}` : 'all'}-${todayStr()}.xlsx`); return; }
       const head = Object.keys(data[0]);
-      openNcdRosterPrint({ title: `รายชื่อกลุ่มเป้าหมายคัดกรอง NCD — ${label}`, sub: `${scope} · ปีงบประมาณเริ่ม ${st.fy} · รายชื่อเป้าหมาย ณ ${st.asOf || '-'}`, head, rows: data.map((d) => head.map((h) => d[h])), widths: which === 'done' ? [4, 5, 20, 5, 5, 7, 14, 9, 9, 9, 8, 7, 5, 8].slice(0, head.length + 1) : [4, 6, 24, 6, 6, 9, 16, 9, 10, 10].slice(0, head.length + 1) });
+      const vnames = Object.fromEntries(nos.map((no) => [no, vname(no)]));
+      const W = which === 'done' ? [4, 16, 7, 5, 5, 5, 12, 8, 9, 9, 7, 6, 5, 8] : [4, 21, 8, 6, 5, 5, 14, 8, 14, 14];
+      openNcdRosterPrint({ title: `ทะเบียน${which === 'done' ? 'ผู้ที่คัดกรองแล้ว' : 'ผู้ที่ยังไม่ได้รับการคัดกรอง'} NCD`, sub: `${scope} · ปีงบประมาณเริ่ม ${st.fy} · รายชื่อเป้าหมาย ณ ${st.asOf || '-'}`, head, rows: data.map((d) => head.map((h) => d[h])), widths: W.slice(0, head.length + 1), vnames, kind: which });
     } catch (e) { setErr(e.message || 'ดึงรายชื่อไม่สำเร็จ'); } finally { setBusy(''); }
   };
   const run = async (kind, data, fname) => { setBusy(`${kind}${fname || ''}`); setErr(''); try { await exportWorkbook(kind, data, villages, target, fy, fname); } catch (e) { setErr(e.message || 'ส่งออกไม่สำเร็จ'); } finally { setBusy(''); } };
