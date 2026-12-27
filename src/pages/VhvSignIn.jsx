@@ -61,9 +61,10 @@ export default function VhvSignIn() {
     .map((u) => ({ id: u.id, name: fullName(u), moo: String(u.moo ?? '').trim() })).filter((u) => u.name)
     .sort((a, b) => mooNum(a.moo) - mooNum(b.moo) || a.name.localeCompare(b.name, 'th')), [vhv]);
 
-  const namesOf = (sh) => (sh.scope === 'blank' ? [] : roster.filter((u) => (sh.scope === 'all' || String(u.moo) === String(sh.scope)) && !(sh.excl || []).includes(u.id)));
+  const inScope = (sh, u) => sh.scope === 'all' || (sh.scope === 'multi' ? (sh.moos || []).map(String).includes(String(u.moo)) : String(u.moo) === String(sh.scope));
+  const namesOf = (sh) => (sh.scope === 'blank' ? [] : roster.filter((u) => inScope(sh, u) && !(sh.excl || []).includes(u.id)));
   const logoData = (sh) => (sh.logoIds || []).map((id) => (id === 'default' ? absLogo() : logos.find((l) => l.id === id)?.data)).filter(Boolean);
-  const print = (sh) => openVhvSignPrint({ ...sh, names: namesOf(sh), logos: logoData(sh), vnames: Object.fromEntries(VILLAGES.map((v) => [String(v.no), v.name])) });
+  const print = (sh) => openVhvSignPrint({ ...sh, split: sh.scope === 'multi' ? true : sh.split, names: namesOf(sh), logos: logoData(sh), vnames: Object.fromEntries(VILLAGES.map((v) => [String(v.no), v.name])) });
 
   const save = async (form, id) => {
     const data = { ...form, updatedAt: serverTimestamp() };
@@ -91,9 +92,12 @@ export default function VhvSignIn() {
               <div className="text-lg font-bold text-slate-800">{sh.title}</div>
               <div className="mt-0.5 text-sm text-slate-600">{dateRangeText(sh.dateStart, sh.dateEnd)}{sh.timeStart ? ` · ${sh.timeStart}–${sh.timeEnd || ''} น.` : ''}</div>
               {sh.place && <div className="text-sm text-slate-500">📍 {sh.place}</div>}
-              <div className="mt-1 text-xs text-slate-500">{sh.scope === 'blank' ? 'เว้นว่างให้เขียนชื่อเอง' : sh.scope === 'all' ? `อสม. ทุกหมู่บ้าน${sh.split ? ' (แยกรายหมู่)' : ''}` : `อสม. หมู่ที่ ${sh.scope}`} · {n} ชื่อ + เว้นว่าง {sh.blankRows || 0} แถว · {d} วัน</div>
+              <div className="mt-1 text-xs text-slate-500">{sh.scope === 'blank' ? 'เว้นว่างให้เขียนชื่อเอง' : sh.scope === 'multi' ? `อสม. หมู่ที่ ${(sh.moos || []).join(', ')} (แยกรายหมู่)` : sh.scope === 'all' ? `อสม. ทุกหมู่บ้าน${sh.split ? ' (แยกรายหมู่)' : ''}` : `อสม. หมู่ที่ ${sh.scope}`} · {n} ชื่อ + เว้นว่าง {sh.blankRows || 0} แถว · {d} วัน</div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button className="btn btn-primary !py-1.5" onClick={() => print(sh)}><Printer className="h-4 w-4" /> พิมพ์ (ปก + แผ่นลงชื่อ)</button>
+                {(() => { const ms = [...new Set(namesOf(sh).map((u) => String(u.moo)))].filter(Boolean).sort((a, b) => mooNum(a) - mooNum(b)); return ms.length > 1 ? (
+                  <select className="input !w-auto !py-1.5" value="" onChange={(e) => { const v = e.target.value; if (v) print({ ...sh, scope: v, split: false, moos: [] }); }}>
+                    <option value="">พิมพ์เฉพาะหมู่…</option>{ms.map((m) => <option key={m} value={m}>หมู่ที่ {m} {VILLAGES.find((v) => String(v.no) === m)?.name || ''}</option>)}</select>) : null; })()}
                 {writable && <><button className="btn btn-outline !py-1.5" onClick={() => setModal({ form: { ...NEW(), ...sh }, id: sh.id })}><Pencil className="h-4 w-4" /> แก้ไข</button>
                   <button className="btn btn-outline !py-1.5" onClick={() => setModal({ form: { ...NEW(), ...sh, title: `${sh.title} (สำเนา)` } })}><Copy className="h-4 w-4" /> ทำซ้ำ</button>
                   <button className="text-red-500" onClick={() => del(sh)} aria-label="ลบ"><Trash2 className="h-4 w-4" /></button></>}
@@ -112,12 +116,12 @@ function SheetForm({ init, id, roster, logos, onClose, onSave, onPrint, say }) {
   const [f, setF] = useState(init); const [busy, setBusy] = useState(false); const [showNames, setShowNames] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const days = daysOf(f.dateStart, f.dateEnd);
-  const scoped = roster.filter((u) => f.scope === 'all' || String(u.moo) === String(f.scope));
+  const scoped = roster.filter((u) => f.scope === 'all' || (f.scope === 'multi' ? (f.moos || []).map(String).includes(String(u.moo)) : String(u.moo) === String(f.scope)));
   const chosen = f.scope === 'blank' ? 0 : scoped.filter((u) => !(f.excl || []).includes(u.id)).length;
   const toggle = (uid) => set('excl', (f.excl || []).includes(uid) ? f.excl.filter((x) => x !== uid) : [...(f.excl || []), uid]);
   const toggleLogo = (lid) => set('logoIds', (f.logoIds || []).includes(lid) ? f.logoIds.filter((x) => x !== lid) : [...(f.logoIds || []), lid]);
   const valid = f.title.trim() && f.dateStart && (!f.dateEnd || f.dateEnd >= f.dateStart) && days.length <= MAX_DAYS;
-  const clean = () => ({ title: f.title.trim(), place: (f.place || '').trim(), orgName: (f.orgName || DEFAULT_ORG).trim(), dateStart: f.dateStart, dateEnd: f.dateEnd || f.dateStart, timeStart: f.timeStart || '', timeEnd: f.timeEnd || '', scope: f.scope, split: !!f.split, subCol: f.subCol !== false, excl: f.excl || [], blankRows: Math.max(0, Math.min(60, Number(f.blankRows) || 0)), logoIds: f.logoIds || [], note: (f.note || '').trim(), approver: (f.approver || '').trim() });
+  const clean = () => ({ title: f.title.trim(), place: (f.place || '').trim(), orgName: (f.orgName || DEFAULT_ORG).trim(), dateStart: f.dateStart, dateEnd: f.dateEnd || f.dateStart, timeStart: f.timeStart || '', timeEnd: f.timeEnd || '', scope: f.scope, moos: f.moos || [], split: !!f.split, subCol: f.subCol !== false, excl: f.excl || [], blankRows: Math.max(0, Math.min(60, Number(f.blankRows) || 0)), logoIds: f.logoIds || [], note: (f.note || '').trim(), approver: (f.approver || '').trim() });
   const saveIt = async (thenPrint) => {
     setBusy(true);
     try { const c = clean(); await onSave(c, id); say({ text: 'บันทึกแล้ว' }); if (thenPrint) onPrint(c); onClose(); } catch (e) { say({ type: 'error', text: e.message || 'บันทึกไม่สำเร็จ' }); } finally { setBusy(false); }
@@ -128,7 +132,7 @@ function SheetForm({ init, id, roster, logos, onClose, onSave, onPrint, say }) {
       <div className="space-y-3">
         <L t="ชื่อกิจกรรม / งานที่ อสม. ปฏิบัติ *"><textarea className="input" rows={2} placeholder="เช่น ออกหน่วยคัดกรอง NCD เชิงรุก หมู่ที่ 6" value={f.title} onChange={(e) => set('title', e.target.value)} /></L>
         <div className="grid gap-3 sm:grid-cols-2">
-          <L t="สถานที่ (ถ้ามี)"><input className="input" value={f.place} onChange={(e) => set('place', e.target.value)} placeholder="เช่น ศาลาประชาคมบ้านหนองสนม" /></L>
+          <L t="สถานที่ปฏิบัติงาน (ถ้าเลือกหมู่บ้านแล้วเว้นว่าง ระบบใส่ “บ้าน… หมู่ที่ …” ให้เอง)"><input className="input" value={f.place} onChange={(e) => set('place', e.target.value)} placeholder="เช่น ด่านชุมชนบ้าน (ระบบต่อชื่อหมู่บ้าน/หมู่ที่ให้)" /></L>
           <L t="หน่วยงาน (แสดงบนปก)"><input className="input" value={f.orgName} onChange={(e) => set('orgName', e.target.value)} /></L>
           <L t="ตั้งแต่วันที่ *"><ThaiDateInput value={f.dateStart} onChange={(v) => setF((x) => ({ ...x, dateStart: v, dateEnd: !x.dateEnd || x.dateEnd < v ? v : x.dateEnd }))} yearsBack={2} yearsForward={3} /></L>
           <L t="ถึงวันที่"><ThaiDateInput value={f.dateEnd} min={f.dateStart} onChange={(v) => set('dateEnd', v)} yearsBack={2} yearsForward={3} /></L>
@@ -144,11 +148,13 @@ function SheetForm({ init, id, roster, logos, onClose, onSave, onPrint, say }) {
             <L t="เลือกกลุ่ม อสม."><select className="input" value={f.scope} onChange={(e) => { set('scope', e.target.value); set('excl', []); }}>
               <option value="all">อสม. ทุกหมู่บ้าน ({roster.length} คน)</option>
               {VILLAGES.filter((v) => v.no > 0).map((v) => <option key={v.no} value={String(v.no)}>หมู่ที่ {v.no} {v.name} ({roster.filter((u) => String(u.moo) === String(v.no)).length} คน)</option>)}
+              <option value="multi">เลือกหลายหมู่บ้าน (พิมพ์แยกรายหมู่)</option>
               <option value="blank">ไม่ใส่ชื่อ (เว้นว่างให้เขียนเอง)</option></select></L>
             <L t="แถวว่างเพิ่มท้ายรายชื่อ (ระบบเติมต่อให้เต็มหน้าสุดท้ายของแต่ละหมู่อัตโนมัติอยู่แล้ว)"><input type="number" min={0} max={60} className="input" value={f.blankRows} onChange={(e) => set('blankRows', e.target.value)} /></L>
           </div>
+          {f.scope === 'multi' && <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border bg-slate-50 p-2 text-sm sm:grid-cols-3">{VILLAGES.filter((v) => v.no > 0).map((v) => <label key={v.no} className="flex items-center gap-2"><input type="checkbox" checked={(f.moos || []).map(String).includes(String(v.no))} onChange={() => set('moos', (f.moos || []).map(String).includes(String(v.no)) ? f.moos.filter((x) => String(x) !== String(v.no)) : [...(f.moos || []), String(v.no)])} /> หมู่ {v.no} {v.name}</label>)}</div>}
           {f.scope === 'all' && <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={!!f.split} onChange={(e) => set('split', e.target.checked)} /> พิมพ์แยกแผ่นรายหมู่บ้าน (แต่ละหมู่ขึ้นหน้าใหม่ ลำดับเริ่มที่ 1 และมีแถวว่างท้ายหมู่)</label>}
-          <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.subCol !== false} onChange={(e) => set('subCol', e.target.checked)} /> มีช่อง “ผู้ปฏิบัติงานแทน” (กรณี อสม. ตัวจริงไม่มา มีผู้อื่นปฏิบัติงานแทน)</label>
+          <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.subCol !== false} onChange={(e) => set('subCol', e.target.checked)} /> มีส่วน “ผู้ปฏิบัติงานแทน” ต่อท้ายรายชื่อ (บรรทัดว่างให้เขียนชื่อ กรณี อสม. ตัวจริงไม่มา)</label>
           {f.scope !== 'blank' && <>
             <button type="button" className="mt-2 text-sm font-semibold text-emerald-700 underline" onClick={() => setShowNames((v) => !v)}>{showNames ? 'ซ่อนรายชื่อ' : `เลือก/ตัดรายชื่อรายคน (ใช้ ${chosen} จาก ${scoped.length} คน)`}</button>
             {showNames && <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border bg-slate-50 p-2 text-sm">
