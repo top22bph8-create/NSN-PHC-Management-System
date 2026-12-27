@@ -30,7 +30,7 @@ export function openNcdRosterPrint({ title, sub, head, rows, widths, vnames = {}
 .pg{page-break-after:always}.pg:last-child{page-break-after:auto}
 .hd{display:flex;align-items:center;gap:12px;margin-bottom:8px}.hd img{height:50px}.hd h2{margin:0;font-size:21px}.hd p{margin:2px 0 0;color:#222;font-size:18px}
 table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1.2px solid #333;padding:6px 7px;vertical-align:middle;overflow-wrap:anywhere;line-height:1.25}
-td{font-size:17px;height:10mm}th{background:#dfe9f3;font-size:16px}thead{display:table-header-group}tr{page-break-inside:avoid}.c{text-align:center}.b{font-weight:700}td.ck{font-size:14px;white-space:pre-line;line-height:1.3}
+td{font-size:17px;height:10mm}th{background:#dfe9f3;font-size:16px}thead{display:table-header-group}tr{page-break-inside:avoid}.c{text-align:center}.b{font-weight:700}tbody td:first-child{white-space:nowrap;padding-left:2px;padding-right:2px}td.ck{font-size:14px;white-space:pre-line;line-height:1.3}
 .ft{margin-top:6px;font-size:12px;color:#555}
 .cover{page-break-after:always;height:185mm;display:flex;align-items:center;justify-content:center;text-align:center}
 .cv-in{width:100%}.cv-logo{height:90px;margin-bottom:6px}.cv-t{font-size:30px;font-weight:800;line-height:1.3;color:#14365d}.cv-s{font-size:22px;margin-top:4px}.cv-o{font-size:24px;font-weight:700;margin-top:6px}.cv-sub{font-size:16px;color:#333;margin:6px 0 12px}

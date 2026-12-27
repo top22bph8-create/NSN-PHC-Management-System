@@ -98,7 +98,7 @@ export function ExportModal({ rows, filtered, villages, target, onClose }) {
       if (how === 'xlsx') { const XLSX = await import('xlsx'); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), sheetName(label)); XLSX.writeFile(wb, `ncd-${which}-${rv ? `moo${rv}` : 'all'}-${todayStr()}.xlsx`); return; }
       const head = Object.keys(data[0]);
       const vnames = Object.fromEntries(nos.map((no) => [no, vname(no)]));
-      const W = which === 'done' ? [4, 16, 7, 5, 5, 5, 12, 8, 9, 9, 7, 6, 5, 8] : [4, 19, 7, 5, 5, 5, 13, 17, 11, 14];
+      const W = which === 'done' ? [6, 15, 8, 5, 5, 5, 12, 8, 9, 9, 7, 6, 5, 8] : [6, 17, 8, 5, 5, 5, 13, 16, 11, 14];
       openNcdRosterPrint({ title: `ทะเบียน${which === 'done' ? 'ผู้ที่คัดกรองแล้ว' : 'ผู้ที่ยังไม่ได้รับการคัดกรอง'} NCD`, sub: `${scope} · ปีงบประมาณเริ่ม ${st.fy} · รายชื่อเป้าหมาย ณ ${st.asOf || '-'}`, head, rows: data.map((d) => head.map((h) => d[h])), widths: W.slice(0, head.length + 1), vnames, kind: which });
     } catch (e) { setErr(e.message || 'ดึงรายชื่อไม่สำเร็จ'); } finally { setBusy(''); }
   };
