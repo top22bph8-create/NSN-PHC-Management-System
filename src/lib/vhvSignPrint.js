@@ -25,14 +25,24 @@ export function openVhvSignPrint(sheet) {
   const w = window.open('', '_blank');
   if (!w) { window.alert('เบราว์เซอร์บล็อกหน้าต่างใหม่ — กรุณาอนุญาตป๊อปอัปสำหรับเว็บนี้แล้วลองอีกครั้ง'); return; }
   const days = daysOf(sheet.dateStart, sheet.dateEnd);
+  // เติมชื่อหมู่บ้าน/หมู่ที่ต่อท้ายสถานที่ให้อัตโนมัติ เมื่อเลือกหมู่บ้าน เช่น "ด่านชุมชนบ้าน" -> "ด่านชุมชนบ้านหนองสนม หมู่ที่ 6"
+  const placeFor = (moo) => {
+    const pl = String(sheet.place || '').trim(); const k = String(moo || '').trim();
+    if (!pl || !k || !/^\d+$/.test(k)) return pl;
+    let out = pl; const vn = sheet.vnames?.[k];
+    if (vn && /บ้าน\s*$/.test(out)) out += vn;
+    if (!/หมู่/.test(out)) out += ` หมู่ที่ ${k}`;
+    return out;
+  };
+  const coverPlace = placeFor(/^\d+$/.test(String(sheet.scope || '')) ? sheet.scope : '');
   const blanks = Math.max(0, Number(sheet.blankRows || 0));
   const mk = (list) => { const l = [...list]; for (let i = 0; i < blanks; i += 1) l.push({ name: '', moo: '' }); return l; };
   const names = sheet.names || [];
   let groups;
   if (sheet.split && names.length) {
     const ks = [...new Set(names.map((x) => String(x.moo || '')))].sort((x, y) => (parseInt(x, 10) || 999) - (parseInt(y, 10) || 999));
-    groups = ks.map((k) => ({ label: k ? `หมู่ที่ ${k}${sheet.vnames?.[k] ? ` บ้าน${sheet.vnames[k]}` : ''}` : 'ไม่ระบุหมู่', list: mk(names.filter((x) => String(x.moo || '') === k)) }));
-  } else groups = [{ label: '', list: mk(names) }];
+    groups = ks.map((k) => ({ moo: k, label: k ? `หมู่ที่ ${k}${sheet.vnames?.[k] ? ` บ้าน${sheet.vnames[k]}` : ''}` : 'ไม่ระบุหมู่', list: mk(names.filter((x) => String(x.moo || '') === k)) }));
+  } else groups = [{ moo: /^\d+$/.test(String(sheet.scope || '')) ? String(sheet.scope) : '', label: '', list: mk(names) }];
   const nDays = Math.max(1, days.length);
   const land = nDays > 3; // 1–3 วัน = แนวตั้ง, มากกว่านั้น = แนวนอน (แบ่งชุดละ ≤ 7 วัน)
   const sub = sheet.subCol !== false; // ช่องผู้ปฏิบัติงานแทน อสม. ตัวจริง
@@ -65,7 +75,7 @@ export function openVhvSignPrint(sheet) {
 <div class="org"><span data-fit="1" data-max="${land ? 30 : 34}" data-min="14">${escH(org)}</span></div>
 <div class="kind">ทะเบียนลงชื่อปฏิบัติงาน อาสาสมัครสาธารณสุขประจำหมู่บ้าน (อสม.)</div>
 <div class="ttl" style="height:${land ? 62 : 82}mm"><div data-fitbox="1" data-max="${land ? 54 : 60}" data-min="20">${escH(sheet.title || 'กิจกรรม')}</div></div>
-${sheet.place ? `<div class="pl"><span data-fit="1" data-max="26" data-min="13">สถานที่: ${escH(sheet.place)}</span></div>` : ''}
+${coverPlace ? `<div class="pl"><span data-fit="1" data-max="26" data-min="13">สถานที่: ${escH(coverPlace)}</span></div>` : ''}
 <div class="dt"><span data-fit="1" data-max="${land ? 28 : 26}" data-min="13">${escH(dateRangeText(sheet.dateStart, sheet.dateEnd))}</span></div>
 <div class="tm">${escH(timeText(sheet.timeStart, sheet.timeEnd))}</div>
 <div class="cnt">จำนวนผู้ปฏิบัติงานที่ระบุชื่อ ${(sheet.names || []).length} คน · ${nDays} วัน · ${total} แผ่นลงชื่อ</div>
@@ -79,7 +89,7 @@ ${sheet.note ? `<div class="nt">${escH(sheet.note)}</div>` : ''}
     const startNo = pi * g.perPage;
     const body = rows.map((p, i) => `<tr style="height:${rowH}mm"><td class="c">${startNo + i + 1}</td><td class="nm"><div class="nmb" data-fitbox="1" data-pad="3" data-max="${Math.min(26, Math.round(rowH * 1.9))}" data-min="12">${escH(p.name)}</div></td>${sub ? '<td></td>' : ''}<td class="c">${escH(p.moo)}</td>${(cd.length ? cd : [null]).map(() => '<td></td>').join('')}</tr>`).join('');
     const last = pi === g.pages.length - 1;
-    return `<section class="pg"><div class="hd" style="height:${headH}mm"><div class="hl">${logoTag(land ? 15 : 17)}</div><div class="hc"><div class="h1"><div data-fitbox="1" data-pad="2" data-max="${land ? 24 : 22}" data-min="11">${escH(sheet.title || 'กิจกรรม')}</div></div><div class="h2"><span data-fit="1" data-max="16" data-min="10">${g.label ? `<b>${escH(g.label)}</b> · ` : ''}${escH(org)}${sheet.place ? ` · ${escH(sheet.place)}` : ''}</span></div><div class="h2"><span data-fit="1" data-max="16" data-min="10">${escH(when)}</span></div></div><div class="hr">แผ่นที่ ${c0}/${total}</div></div>
+    return `<section class="pg"><div class="hd" style="height:${headH}mm"><div class="hl">${logoTag(land ? 15 : 17)}</div><div class="hc"><div class="h1"><div data-fitbox="1" data-pad="2" data-max="${land ? 24 : 22}" data-min="11">${escH(sheet.title || 'กิจกรรม')}</div></div><div class="h2"><span data-fit="1" data-max="16" data-min="10">${g.label ? `<b>${escH(g.label)}</b> · ` : ''}${escH(org)}${placeFor(g.moo) ? ` · ${escH(placeFor(g.moo))}` : ''}</span></div><div class="h2"><span data-fit="1" data-max="16" data-min="10">${escH(when)}</span></div></div><div class="hr">แผ่นที่ ${c0}/${total}</div></div>
 <table><thead>${th}</thead><tbody>${body}</tbody></table>
 ${last && sheet.approver ? `<div class="ap"><div>ลงชื่อ ................................................ ผู้ตรวจสอบ/รับรองการปฏิบัติงาน</div><div>( ${escH(sheet.approver)} )</div></div>` : ''}</section>`;
   }).join('')).join('')).join('');
