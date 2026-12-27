@@ -16,7 +16,7 @@ import { EmptyState, ErrorState, Modal, Spinner, Toast } from '../components/ui'
 import { PageHeader } from '../components/Logo';
 
 const DEFAULT_ORG = 'รพ.สต.บ้านหนองสนม';
-const NEW = () => ({ split: true, title: '', place: '', orgName: DEFAULT_ORG, dateStart: todayStr(), dateEnd: todayStr(), timeStart: '08:30', timeEnd: '16:30', scope: 'all', excl: [], blankRows: 3, logoIds: ['default'], note: '', approver: '' });
+const NEW = () => ({ subCol: true, split: true, title: '', place: '', orgName: DEFAULT_ORG, dateStart: todayStr(), dateEnd: todayStr(), timeStart: '08:30', timeEnd: '16:30', scope: 'all', excl: [], blankRows: 3, logoIds: ['default'], note: '', approver: '' });
 const mooNum = (m) => { const n = parseInt(String(m ?? '').replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : 999; };
 const absLogo = () => { try { return new URL(logoUrl, window.location.href).href; } catch { return logoUrl; } };
 
@@ -117,7 +117,7 @@ function SheetForm({ init, id, roster, logos, onClose, onSave, onPrint, say }) {
   const toggle = (uid) => set('excl', (f.excl || []).includes(uid) ? f.excl.filter((x) => x !== uid) : [...(f.excl || []), uid]);
   const toggleLogo = (lid) => set('logoIds', (f.logoIds || []).includes(lid) ? f.logoIds.filter((x) => x !== lid) : [...(f.logoIds || []), lid]);
   const valid = f.title.trim() && f.dateStart && (!f.dateEnd || f.dateEnd >= f.dateStart) && days.length <= MAX_DAYS;
-  const clean = () => ({ title: f.title.trim(), place: (f.place || '').trim(), orgName: (f.orgName || DEFAULT_ORG).trim(), dateStart: f.dateStart, dateEnd: f.dateEnd || f.dateStart, timeStart: f.timeStart || '', timeEnd: f.timeEnd || '', scope: f.scope, split: !!f.split, excl: f.excl || [], blankRows: Math.max(0, Math.min(60, Number(f.blankRows) || 0)), logoIds: f.logoIds || [], note: (f.note || '').trim(), approver: (f.approver || '').trim() });
+  const clean = () => ({ title: f.title.trim(), place: (f.place || '').trim(), orgName: (f.orgName || DEFAULT_ORG).trim(), dateStart: f.dateStart, dateEnd: f.dateEnd || f.dateStart, timeStart: f.timeStart || '', timeEnd: f.timeEnd || '', scope: f.scope, split: !!f.split, subCol: f.subCol !== false, excl: f.excl || [], blankRows: Math.max(0, Math.min(60, Number(f.blankRows) || 0)), logoIds: f.logoIds || [], note: (f.note || '').trim(), approver: (f.approver || '').trim() });
   const saveIt = async (thenPrint) => {
     setBusy(true);
     try { const c = clean(); await onSave(c, id); say({ text: 'บันทึกแล้ว' }); if (thenPrint) onPrint(c); onClose(); } catch (e) { say({ type: 'error', text: e.message || 'บันทึกไม่สำเร็จ' }); } finally { setBusy(false); }
@@ -145,9 +145,10 @@ function SheetForm({ init, id, roster, logos, onClose, onSave, onPrint, say }) {
               <option value="all">อสม. ทุกหมู่บ้าน ({roster.length} คน)</option>
               {VILLAGES.filter((v) => v.no > 0).map((v) => <option key={v.no} value={String(v.no)}>หมู่ที่ {v.no} {v.name} ({roster.filter((u) => String(u.moo) === String(v.no)).length} คน)</option>)}
               <option value="blank">ไม่ใส่ชื่อ (เว้นว่างให้เขียนเอง)</option></select></L>
-            <L t="แถวว่างเพิ่มท้ายรายชื่อ (ให้ผู้ร่วมงานเพิ่มเติมเขียนเอง)"><input type="number" min={0} max={60} className="input" value={f.blankRows} onChange={(e) => set('blankRows', e.target.value)} /></L>
+            <L t="แถวว่างเพิ่มท้ายรายชื่อ (ระบบเติมต่อให้เต็มหน้าสุดท้ายของแต่ละหมู่อัตโนมัติอยู่แล้ว)"><input type="number" min={0} max={60} className="input" value={f.blankRows} onChange={(e) => set('blankRows', e.target.value)} /></L>
           </div>
           {f.scope === 'all' && <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={!!f.split} onChange={(e) => set('split', e.target.checked)} /> พิมพ์แยกแผ่นรายหมู่บ้าน (แต่ละหมู่ขึ้นหน้าใหม่ ลำดับเริ่มที่ 1 และมีแถวว่างท้ายหมู่)</label>}
+          <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.subCol !== false} onChange={(e) => set('subCol', e.target.checked)} /> มีช่อง “ผู้ปฏิบัติงานแทน” (กรณี อสม. ตัวจริงไม่มา มีผู้อื่นปฏิบัติงานแทน)</label>
           {f.scope !== 'blank' && <>
             <button type="button" className="mt-2 text-sm font-semibold text-emerald-700 underline" onClick={() => setShowNames((v) => !v)}>{showNames ? 'ซ่อนรายชื่อ' : `เลือก/ตัดรายชื่อรายคน (ใช้ ${chosen} จาก ${scoped.length} คน)`}</button>
             {showNames && <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border bg-slate-50 p-2 text-sm">

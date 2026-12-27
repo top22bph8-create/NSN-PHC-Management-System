@@ -35,19 +35,24 @@ export function openVhvSignPrint(sheet) {
   } else groups = [{ label: '', list: mk(names) }];
   const nDays = Math.max(1, days.length);
   const land = nDays > 3; // 1–3 วัน = แนวตั้ง, มากกว่านั้น = แนวนอน (แบ่งชุดละ ≤ 7 วัน)
-  const CH = land ? 7 : 3;
+  const sub = sheet.subCol !== false; // ช่องผู้ปฏิบัติงานแทน อสม. ตัวจริง
+  const CH = land ? (sub ? 6 : 7) : 3;
   const chunks = []; for (let i = 0; i < nDays; i += CH) chunks.push(days.slice(i, i + CH));
   if (!chunks.length) chunks.push([]);
   // พื้นที่ใช้งานจริงของหน้า A4 (มม.) หักขอบ 10 มม.
   const PW = land ? 277 : 190; const PH = land ? 190 : 277;
-  const headH = land ? 34 : 40; const footH = sheet.approver ? 22 : 8; const thH = 12;
+  const headH = land ? 34 : 40; const footH = sheet.approver ? 22 : 8; const thH = 16;
   const avail = PH - headH - footH - thH;
   const perPageMax = Math.floor(avail / 10); // แถวต่ำสุด 10 มม. เขียนชื่อลายมือได้สบาย
   groups.forEach((g) => {
     const n = Math.max(1, g.list.length);
     const pc = Math.max(1, Math.ceil(n / perPageMax)); const pp = Math.ceil(n / pc);
     g.perPage = pp; g.rowH = Math.max(10, Math.min(15, Math.floor((avail / pp) * 10) / 10));
-    g.pages = []; for (let i = 0; i < n; i += pp) g.pages.push(g.list.slice(i, i + pp));
+    const cap = Math.max(pp, Math.floor(avail / g.rowH + 1e-6)); // จำนวนแถวที่เต็มหน้าพอดี
+    g.perPage = cap;
+    const target = Math.ceil(Math.max(1, g.list.length) / cap) * cap; // เติมแถวว่างต่อจากชื่อคนสุดท้ายจนเต็มหน้า (ไว้เขียนผู้ปฏิบัติงานแทน/เพิ่มเติม)
+    while (g.list.length < target) g.list.push({ name: '', moo: '' });
+    g.pages = []; for (let i = 0; i < g.list.length; i += cap) g.pages.push(g.list.slice(i, i + cap));
   });
   const pagesAll = groups.reduce((t, g) => t + g.pages.length, 0);
   const logos = (sheet.logos || []).filter(Boolean);
@@ -69,10 +74,10 @@ ${sheet.note ? `<div class="nt">${escH(sheet.note)}</div>` : ''}
   const sheets = chunks.map((cd) => groups.map((g) => g.pages.map((rows, pi) => {
     const rowH = g.rowH;
     pg += 1; const c0 = pg;
-    const nameW = land ? 28 : 36; const mooW = 7; const noW = 5; const sigW = (100 - nameW - mooW - noW - (cd.length ? 0 : 0)) / Math.max(1, cd.length || 1);
-    const th = `<tr><th style="width:${noW}%">ที่</th><th style="width:${nameW}%">ชื่อ - สกุล</th><th style="width:${mooW}%">หมู่ที่</th>${(cd.length ? cd : [null]).map((d) => `<th style="width:${sigW}%">${d ? `ลงชื่อ ${escH(short(d))}<small>${DW[pr(d).getDay()]}${sheet.timeStart && cd.length <= 3 ? ` · ${escH(sheet.timeStart)}–${escH(sheet.timeEnd || '')}` : ''}</small>` : 'ลายมือชื่อ'}</th>`).join('')}</tr>`;
+    const nameW = land ? (sub ? 21 : 28) : (sub ? 26 : 36); const subW = sub ? (land ? 17 : 22) : 0; const mooW = land ? 6 : 8; const noW = 5; const sigW = (100 - nameW - subW - mooW - noW) / Math.max(1, cd.length || 1);
+    const th = `<tr><th style="width:${noW}%">ที่</th><th style="width:${nameW}%">ชื่อ - สกุล<small>(อสม.ตัวจริง)</small></th>${sub ? `<th style="width:${subW}%">ผู้ปฏิบัติงานแทน<small>(ถ้ามี)</small></th>` : ''}<th style="width:${mooW}%">หมู่ที่</th>${(cd.length ? cd : [null]).map((d) => `<th style="width:${sigW}%">${d ? `<small class="ls">ลงชื่อ</small><span class="dd" data-fit="1" data-max="16" data-min="9">${escH(short(d))}</span><small>${DW[pr(d).getDay()]}${sheet.timeStart && cd.length <= 3 ? ` · ${escH(sheet.timeStart)}–${escH(sheet.timeEnd || '')}` : ''}</small>` : 'ลายมือชื่อ'}</th>`).join('')}</tr>`;
     const startNo = pi * g.perPage;
-    const body = rows.map((p, i) => `<tr style="height:${rowH}mm"><td class="c">${startNo + i + 1}</td><td class="nm"><div class="nmb" data-fitbox="1" data-pad="3" data-max="${Math.min(26, Math.round(rowH * 1.9))}" data-min="12">${escH(p.name)}</div></td><td class="c">${escH(p.moo)}</td>${(cd.length ? cd : [null]).map(() => '<td></td>').join('')}</tr>`).join('');
+    const body = rows.map((p, i) => `<tr style="height:${rowH}mm"><td class="c">${startNo + i + 1}</td><td class="nm"><div class="nmb" data-fitbox="1" data-pad="3" data-max="${Math.min(26, Math.round(rowH * 1.9))}" data-min="12">${escH(p.name)}</div></td>${sub ? '<td></td>' : ''}<td class="c">${escH(p.moo)}</td>${(cd.length ? cd : [null]).map(() => '<td></td>').join('')}</tr>`).join('');
     const last = pi === g.pages.length - 1;
     return `<section class="pg"><div class="hd" style="height:${headH}mm"><div class="hl">${logoTag(land ? 15 : 17)}</div><div class="hc"><div class="h1"><div data-fitbox="1" data-pad="2" data-max="${land ? 24 : 22}" data-min="11">${escH(sheet.title || 'กิจกรรม')}</div></div><div class="h2"><span data-fit="1" data-max="16" data-min="10">${g.label ? `<b>${escH(g.label)}</b> · ` : ''}${escH(org)}${sheet.place ? ` · ${escH(sheet.place)}` : ''}</span></div><div class="h2"><span data-fit="1" data-max="16" data-min="10">${escH(when)}</span></div></div><div class="hr">แผ่นที่ ${c0}/${total}</div></div>
 <table><thead>${th}</thead><tbody>${body}</tbody></table>
@@ -89,7 +94,7 @@ ${last && sheet.approver ? `<div class="ap"><div>ลงชื่อ ............
 .hd{display:flex;align-items:center;gap:4mm;border-bottom:2px solid #14365d;margin-bottom:2mm;padding-bottom:1mm}.hl{display:flex;gap:3mm}.hc{flex:1;min-width:0}.hr{font-size:15px;color:#333;white-space:nowrap}
 .h1{font-weight:800;color:#0f2a4a;height:${land ? 11 : 13}mm;overflow:hidden;display:flex;align-items:center}.h1 div{line-height:1.15;width:100%}.nmb{line-height:1.15}.h2{white-space:nowrap;overflow:hidden;color:#222}
 table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1.2px solid #333;padding:0 2mm;vertical-align:middle}
-th{background:#dfe9f3;font-size:16px;height:${thH}mm;line-height:1.1}th small{display:block;font-weight:400;font-size:12px}
+th{background:#dfe9f3;font-size:16px;height:${thH}mm;line-height:1.1}th small{display:block;font-weight:400;font-size:12px}th .ls{font-size:13px}th .dd{font-weight:700;display:inline-block;white-space:nowrap}
 td.nm{overflow:hidden}.c{text-align:center;font-size:17px}
 .ap{margin-top:8mm;text-align:right;font-size:17px;line-height:1.9}
 </style></head><body>${cover}${sheets}
