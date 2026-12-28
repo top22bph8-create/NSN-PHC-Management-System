@@ -108,6 +108,7 @@ export default function SettingsPage() {
   const [lineToken, setLineToken] = useState('');
   const [lineToken2, setLineToken2] = useState('');
   const [lineToken3, setLineToken3] = useState('');
+  const [lineToken4, setLineToken4] = useState('');
   const [lineTargetId, setLineTargetId] = useState('');
   const [lineVehicleTargetId, setLineVehicleTargetId] = useState('');
   const [lineThaiTargetId, setLineThaiTargetId] = useState('');
@@ -156,9 +157,11 @@ export default function SettingsPage() {
       const thaiTargetChanged = !!lineThaiTargetId.trim();
       const typed = [lineTargetId, lineVehicleTargetId, lineThaiTargetId].map((x) => x.trim()).filter(Boolean);
       if (new Set(typed).size !== typed.length) throw new Error('Target ID ของกลุ่มไลน์ซ้ำกัน — แต่ละกลุ่ม (กลุ่มหลัก / ใช้รถ / แพทย์แผนไทย) ต้องใช้รหัสคนละตัว');
-      if (tokenChanged || token2Changed || token3Changed || targetChanged || vehicleTargetChanged || thaiTargetChanged) {
-        await saveLineCredentials({ channelAccessToken: lineToken.trim(), channelAccessToken2: lineToken2.trim(), channelAccessToken3: lineToken3.trim(), targetId: lineTargetId.trim(), vehicleTargetId: lineVehicleTargetId.trim(), thaiTargetId: lineThaiTargetId.trim() });
-        setLineToken(''); setLineToken2(''); setLineToken3(''); setLineTargetId(''); setLineVehicleTargetId(''); setLineThaiTargetId('');
+      const token4Changed = !!lineToken4.trim();
+      if (token4Changed && lineToken4.trim().length < 100) throw new Error('ช่อง Channel access token (ไลน์ช่องที่ 4) สั้นผิดปกติ — ลบช่องนี้แล้ววาง token จริงจาก LINE Developers (ยาวกว่า 100 ตัวอักษร)');
+      if (tokenChanged || token2Changed || token3Changed || token4Changed || targetChanged || vehicleTargetChanged || thaiTargetChanged) {
+        await saveLineCredentials({ channelAccessToken: lineToken.trim(), channelAccessToken2: lineToken2.trim(), channelAccessToken3: lineToken3.trim(), channelAccessToken4: lineToken4.trim(), targetId: lineTargetId.trim(), vehicleTargetId: lineVehicleTargetId.trim(), thaiTargetId: lineThaiTargetId.trim() });
+        setLineToken(''); setLineToken2(''); setLineToken3(''); setLineToken4(''); setLineTargetId(''); setLineVehicleTargetId(''); setLineThaiTargetId('');
       }
       await writeAudit({ action: 'settings', module: 'settings', docId: 'lineNotify', label: 'แจ้งเตือนไลน์ (LINE Messaging API)', after: { enabled: lineMeta.enabled, events: lineMeta.events, tokenChanged, targetChanged, vehicleTargetChanged } });
       const fleetV = (fleet || []).map((v, i) => ({ ...v, id: v.id || `v${Date.now()}_${i}` }));
@@ -282,10 +285,12 @@ export default function SettingsPage() {
                 hint="ใช้ Target ID และการตั้งค่าแจ้งเตือนชุดเดียวกับช่อง 1 ทุกคำสั่ง — ข้อควรรู้: LINE อนุญาตบอท 1 ตัวต่อ 1 กลุ่ม เมื่อสลับช่องต้องเอาบอทตัวเดิมออกจากกลุ่มแล้วเชิญตัวที่จะใช้เข้าแทน และตั้ง Webhook URL ของบอทให้เป็น URL เดียวกับตัวแรก (ปุ่มอนุมัติในไลน์จึงจะทำงาน)" />
               <SecretInput id="lineToken3" tone="violet" badge="ช่อง 3 · สำรอง" label="Channel access token — ไลน์ช่องที่ 3 (สำรองอีกตัว)" placeholder="วาง token ของบอทตัวที่ 3 ที่นี่" value={lineToken3} onChange={setLineToken3}
                 hint="ใช้ Target ID และการตั้งค่าแจ้งเตือนชุดเดียวกับช่อง 1 ทุกคำสั่ง — ข้อควรรู้: LINE อนุญาตบอท 1 ตัวต่อ 1 กลุ่ม เมื่อสลับช่องต้องเอาบอทตัวเดิมออกจากกลุ่มแล้วเชิญตัวที่จะใช้เข้าแทน และตั้ง Webhook URL ของบอทให้เป็น URL เดียวกับตัวแรก (ปุ่มอนุมัติในไลน์จึงจะทำงาน)" />
+              <SecretInput id="lineToken4" tone="amber" badge="ช่อง 4 · สำรอง" label="Channel access token — ไลน์ช่องที่ 4 (สำรองตัวที่ 3)" placeholder="วาง token ของบอทตัวที่ 4 ที่นี่" value={lineToken4} onChange={setLineToken4}
+                hint="ใช้ Target ID และการตั้งค่าแจ้งเตือนชุดเดียวกับช่อง 1 ทุกคำสั่ง — ข้อควรรู้: LINE อนุญาตบอท 1 ตัวต่อ 1 กลุ่ม เมื่อสลับช่องต้องเอาบอทตัวเดิมออกจากกลุ่มแล้วเชิญตัวที่จะใช้เข้าแทน และตั้ง Webhook URL ของบอทให้เป็น URL เดียวกับตัวแรก (ปุ่มอนุมัติในไลน์จึงจะทำงาน)" />
               <div className="rounded-lg border border-slate-200 bg-white p-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium text-slate-700">ช่องที่ใช้ส่งตอนนี้:</span>
-                  {['1', '2', '3'].map((c) => (
+                  {['1', '2', '3', '4'].map((c) => (
                     <button key={c} type="button" onClick={async () => { await setLineActiveChannel(c); setLineMeta({ ...lineMeta, activeChannel: c }); say({ type: 'ok', text: `สลับไปใช้ไลน์ช่อง ${c} แล้ว` }); }}
                       className={`btn !py-1 text-xs ${(lineMeta.activeChannel || '1') === c ? 'btn-primary' : 'btn-outline'}`}>ไลน์ช่อง {c}{c === '1' ? ' (หลัก)' : ' (สำรอง)'}</button>
                   ))}
