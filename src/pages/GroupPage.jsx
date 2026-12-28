@@ -7,16 +7,16 @@ import { GROUPS } from '../config/menu';
 import { canRead } from '../lib/roles';
 
 
-// พาเลตต์การ์ดงานธุรการ: ไอคอน + ชื่อเรื่อง + ขอบการ์ด คนละสีในโทนหวาน (ชมพู/พีช/ม่วง/ฟิวเชีย) ให้ดูสดใสแต่เข้ากับกรอบชมพู
+// พาเลตต์การ์ดงานธุรการ: ไอคอน + ขอบการ์ด คนละสีในโทนหวาน ส่วนชื่อเรื่องใช้ฟ้าอ่อน (sky/cyan สลับกัน) (ชมพู/พีช/ม่วง/ฟิวเชีย) ให้ดูสดใสแต่เข้ากับกรอบชมพู
 const PASTELS = [
-  { ic: 'from-pink-400 to-rose-400', tx: 'text-pink-700', bd: 'hover:border-pink-300 hover:shadow-pink-100' },
-  { ic: 'from-orange-300 to-rose-400', tx: 'text-orange-700', bd: 'hover:border-orange-300 hover:shadow-orange-100' },
-  { ic: 'from-fuchsia-400 to-purple-400', tx: 'text-fuchsia-700', bd: 'hover:border-fuchsia-300 hover:shadow-fuchsia-100' },
-  { ic: 'from-rose-400 to-red-400', tx: 'text-rose-700', bd: 'hover:border-rose-300 hover:shadow-rose-100' },
-  { ic: 'from-violet-400 to-purple-500', tx: 'text-violet-700', bd: 'hover:border-violet-300 hover:shadow-violet-100' },
-  { ic: 'from-amber-300 to-orange-400', tx: 'text-amber-700', bd: 'hover:border-amber-300 hover:shadow-amber-100' },
-  { ic: 'from-pink-300 to-fuchsia-400', tx: 'text-pink-600', bd: 'hover:border-pink-300 hover:shadow-pink-100' },
-  { ic: 'from-purple-300 to-pink-400', tx: 'text-purple-700', bd: 'hover:border-purple-300 hover:shadow-purple-100' },
+  { ic: 'from-pink-400 to-rose-400', tx: 'text-sky-600', bd: 'hover:border-pink-300 hover:shadow-pink-100' },
+  { ic: 'from-orange-300 to-rose-400', tx: 'text-cyan-600', bd: 'hover:border-orange-300 hover:shadow-orange-100' },
+  { ic: 'from-fuchsia-400 to-purple-400', tx: 'text-sky-600', bd: 'hover:border-fuchsia-300 hover:shadow-fuchsia-100' },
+  { ic: 'from-rose-400 to-red-400', tx: 'text-cyan-600', bd: 'hover:border-rose-300 hover:shadow-rose-100' },
+  { ic: 'from-violet-400 to-purple-500', tx: 'text-sky-600', bd: 'hover:border-violet-300 hover:shadow-violet-100' },
+  { ic: 'from-amber-300 to-orange-400', tx: 'text-cyan-600', bd: 'hover:border-amber-300 hover:shadow-amber-100' },
+  { ic: 'from-pink-300 to-fuchsia-400', tx: 'text-sky-600', bd: 'hover:border-pink-300 hover:shadow-pink-100' },
+  { ic: 'from-purple-300 to-pink-400', tx: 'text-cyan-600', bd: 'hover:border-purple-300 hover:shadow-purple-100' },
 ];
 
 // คำอวยพรประจำวัน: เลือกตามจำนวนวันนับจากวันที่ 1 ม.ค. 2025 (เวลาไทย) → ทุกวันติดกันไม่ซ้ำกัน วนครบรอบทุก 45 วัน
