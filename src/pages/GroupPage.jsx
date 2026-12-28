@@ -22,36 +22,38 @@ export default function GroupPage() {
         </div>
       </div>
       {g.key === 'admin' && (
-        <section className="mb-5 overflow-hidden rounded-2xl border-4 border-amber-400 bg-amber-50 shadow-md">
-          <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-amber-500 to-red-500 px-4 py-2.5 text-white">
-            <span className="text-xl">📌</span>
-            <h2 className="font-bold">ลิงก์สำคัญงานธุรการ</h2>
-            <span className="text-blink ml-auto rounded-full bg-white px-3 py-1 text-sm font-bold text-red-600">⏰ ต้องเช็คหนังสือทุกเช้า เวลา 08.30 น.</span>
+        <section className="mb-5 overflow-hidden rounded-3xl border-4 border-dashed border-pink-300 bg-gradient-to-br from-pink-50 via-rose-50 to-fuchsia-50 shadow-md">
+          <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-3 text-white">
+            <span className="text-2xl">🎀</span>
+            <h2 className="text-lg font-bold">ลิงก์สำคัญงานธุรการ</h2>
+            <span className="text-xl">🌸</span>
+            <span className="text-blink ml-auto rounded-full bg-white px-4 py-1.5 text-sm font-bold text-pink-600 shadow">⏰ อย่าลืมเช็คหนังสือทุกเช้า 08.30 น. นะคะ 💕</span>
           </div>
           <div className="space-y-3 p-4">
             <a href="https://www.sakonhealthconnect.com/#systems" target="_blank" rel="noreferrer"
-              className="flex items-center gap-3 rounded-xl border-2 border-sky-300 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-lg">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-2xl text-white">🏛️</span>
+              className="flex items-center gap-3 rounded-2xl border-2 border-pink-200 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-pink-200">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-300 to-rose-300 text-2xl">🏛️</span>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-sky-700">ลิงก์ที่ 1</div>
+                <div className="text-xs font-bold text-pink-500">💗 ลิงก์ที่ 1</div>
                 <div className="font-bold text-slate-800">เว็บกองสาธารณสุข องค์การบริหารส่วนจังหวัดสกลนคร</div>
-                <div className="truncate text-xs text-slate-500">sakonhealthconnect.com</div>
+                <div className="truncate text-xs text-slate-400">sakonhealthconnect.com</div>
               </div>
-              <ExternalLink className="h-5 w-5 shrink-0 text-sky-600" />
+              <ExternalLink className="h-5 w-5 shrink-0 text-pink-400" />
             </a>
             <div className="flex items-center gap-2 sm:gap-3">
               <span className="arrow-nudge shrink-0 text-4xl sm:text-5xl" aria-hidden="true">👉</span>
               <a href="http://1.20.86.110/sakonpao/pg/login.php" target="_blank" rel="noreferrer"
-                className="link-blink flex min-w-0 flex-1 items-center gap-3 rounded-xl border-4 border-red-600 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-xl">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-orange-500 text-3xl text-white">📨</span>
+                className="link-blink flex min-w-0 flex-1 items-center gap-3 rounded-2xl border-4 border-pink-400 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-pink-200">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-400 to-fuchsia-400 text-3xl">💌</span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-blink text-xs font-bold text-red-600">🔔 ลิงก์ที่ 2 · เช็คทุกเช้า 08.30 น.</div>
-                  <div className="text-lg font-extrabold text-slate-900">ระบบงานธุรการสารบรรณอิเล็กทรอนิกส์</div>
-                  <div className="truncate text-xs text-slate-500">1.20.86.110/sakonpao — เข้าสู่ระบบเพื่อตรวจหนังสือเข้าใหม่</div>
+                  <div className="text-blink text-xs font-bold text-pink-600">🌷 ลิงก์ที่ 2 · เช็คทุกเช้า 08.30 น. ✨</div>
+                  <div className="text-lg font-extrabold text-slate-800">ระบบงานธุรการสารบรรณอิเล็กทรอนิกส์</div>
+                  <div className="truncate text-xs text-slate-400">1.20.86.110/sakonpao — เข้าสู่ระบบเพื่อตรวจหนังสือเข้าใหม่ 📬</div>
                 </div>
-                <ExternalLink className="h-6 w-6 shrink-0 text-red-600" />
+                <ExternalLink className="h-6 w-6 shrink-0 text-pink-500" />
               </a>
             </div>
+            <div className="text-center text-sm text-pink-400">🐰 วันนี้ก็ขอให้เป็นวันที่ดีนะคะ 🌼</div>
           </div>
         </section>
       )}
