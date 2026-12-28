@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { CalendarCheck, CalendarX2, Car, Hash, Loader2, Lock, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { CalendarCheck, CalendarX2, Car, ChevronDown, Hash, Loader2, Lock, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { db } from '../firebase';
 import { REGISTRIES } from '../config/registries';
 import { DEFAULT_NUMBERING, ORG_DOC_CODE, formatNumber, getNumbering } from '../lib/numbering';
@@ -19,45 +19,56 @@ import { Settings } from 'lucide-react';
 
 // ===== ชิ้นส่วนจัดหน้าตั้งค่า: การ์ดหมวดมีแถบสีหัว / กล่องย่อยมีเลขขั้น / ช่องกรอกคีย์ลับ =====
 const TONES = {
-  blue: { head: 'border-blue-200 bg-blue-50 text-blue-900', chip: 'bg-blue-600', side: 'border-l-blue-500', num: 'bg-blue-600', badge: 'bg-blue-100 text-blue-800', field: 'border-blue-300 bg-blue-50/60' },
-  emerald: { head: 'border-emerald-200 bg-emerald-50 text-emerald-900', chip: 'bg-emerald-600', side: 'border-l-emerald-500', num: 'bg-emerald-600', badge: 'bg-emerald-100 text-emerald-800', field: 'border-emerald-300 bg-emerald-50/60' },
-  amber: { head: 'border-amber-200 bg-amber-50 text-amber-900', chip: 'bg-amber-500', side: 'border-l-amber-500', num: 'bg-amber-500', badge: 'bg-amber-100 text-amber-800', field: 'border-amber-300 bg-amber-50/60' },
-  green: { head: 'border-green-200 bg-green-50 text-green-900', chip: 'bg-green-600', side: 'border-l-green-500', num: 'bg-green-600', badge: 'bg-green-100 text-green-800', field: 'border-green-300 bg-green-50/60' },
-  rose: { head: 'border-rose-200 bg-rose-50 text-rose-900', chip: 'bg-rose-600', side: 'border-l-rose-500', num: 'bg-rose-600', badge: 'bg-rose-100 text-rose-800', field: 'border-rose-300 bg-rose-50/60' },
-  sky: { head: 'border-sky-200 bg-sky-50 text-sky-900', chip: 'bg-sky-600', side: 'border-l-sky-500', num: 'bg-sky-600', badge: 'bg-sky-100 text-sky-800', field: 'border-sky-300 bg-sky-50/60' },
-  violet: { head: 'border-violet-200 bg-violet-50 text-violet-900', chip: 'bg-violet-600', side: 'border-l-violet-500', num: 'bg-violet-600', badge: 'bg-violet-100 text-violet-800', field: 'border-violet-300 bg-violet-50/60' },
-  teal: { head: 'border-teal-200 bg-teal-50 text-teal-900', chip: 'bg-teal-600', side: 'border-l-teal-500', num: 'bg-teal-600', badge: 'bg-teal-100 text-teal-800', field: 'border-teal-300 bg-teal-50/60' },
-  slate: { head: 'border-slate-200 bg-slate-100 text-slate-800', chip: 'bg-slate-600', side: 'border-l-slate-400', num: 'bg-slate-600', badge: 'bg-slate-200 text-slate-700', field: 'border-slate-300 bg-slate-50' },
+  blue: { solid: 'bg-gradient-to-r from-blue-600 to-blue-500', ring: 'border-blue-300', soft: 'bg-blue-50 hover:bg-blue-100', head: 'border-blue-200 bg-blue-50 text-blue-900', chip: 'bg-blue-600', side: 'border-l-blue-500', num: 'bg-blue-600', badge: 'bg-blue-100 text-blue-800', field: 'border-blue-300 bg-blue-50/60' },
+  emerald: { solid: 'bg-gradient-to-r from-emerald-600 to-emerald-500', ring: 'border-emerald-300', soft: 'bg-emerald-50 hover:bg-emerald-100', head: 'border-emerald-200 bg-emerald-50 text-emerald-900', chip: 'bg-emerald-600', side: 'border-l-emerald-500', num: 'bg-emerald-600', badge: 'bg-emerald-100 text-emerald-800', field: 'border-emerald-300 bg-emerald-50/60' },
+  amber: { solid: 'bg-gradient-to-r from-amber-600 to-amber-500', ring: 'border-amber-300', soft: 'bg-amber-50 hover:bg-amber-100', head: 'border-amber-200 bg-amber-50 text-amber-900', chip: 'bg-amber-500', side: 'border-l-amber-500', num: 'bg-amber-500', badge: 'bg-amber-100 text-amber-800', field: 'border-amber-300 bg-amber-50/60' },
+  green: { solid: 'bg-gradient-to-r from-green-600 to-green-500', ring: 'border-green-300', soft: 'bg-green-50 hover:bg-green-100', head: 'border-green-200 bg-green-50 text-green-900', chip: 'bg-green-600', side: 'border-l-green-500', num: 'bg-green-600', badge: 'bg-green-100 text-green-800', field: 'border-green-300 bg-green-50/60' },
+  rose: { solid: 'bg-gradient-to-r from-rose-600 to-rose-500', ring: 'border-rose-300', soft: 'bg-rose-50 hover:bg-rose-100', head: 'border-rose-200 bg-rose-50 text-rose-900', chip: 'bg-rose-600', side: 'border-l-rose-500', num: 'bg-rose-600', badge: 'bg-rose-100 text-rose-800', field: 'border-rose-300 bg-rose-50/60' },
+  sky: { solid: 'bg-gradient-to-r from-sky-600 to-sky-500', ring: 'border-sky-300', soft: 'bg-sky-50 hover:bg-sky-100', head: 'border-sky-200 bg-sky-50 text-sky-900', chip: 'bg-sky-600', side: 'border-l-sky-500', num: 'bg-sky-600', badge: 'bg-sky-100 text-sky-800', field: 'border-sky-300 bg-sky-50/60' },
+  violet: { solid: 'bg-gradient-to-r from-violet-600 to-violet-500', ring: 'border-violet-300', soft: 'bg-violet-50 hover:bg-violet-100', head: 'border-violet-200 bg-violet-50 text-violet-900', chip: 'bg-violet-600', side: 'border-l-violet-500', num: 'bg-violet-600', badge: 'bg-violet-100 text-violet-800', field: 'border-violet-300 bg-violet-50/60' },
+  teal: { solid: 'bg-gradient-to-r from-teal-600 to-teal-500', ring: 'border-teal-300', soft: 'bg-teal-50 hover:bg-teal-100', head: 'border-teal-200 bg-teal-50 text-teal-900', chip: 'bg-teal-600', side: 'border-l-teal-500', num: 'bg-teal-600', badge: 'bg-teal-100 text-teal-800', field: 'border-teal-300 bg-teal-50/60' },
+  slate: { solid: 'bg-gradient-to-r from-slate-600 to-slate-500', ring: 'border-slate-300', soft: 'bg-slate-50 hover:bg-slate-100', head: 'border-slate-200 bg-slate-100 text-slate-800', chip: 'bg-slate-600', side: 'border-l-slate-400', num: 'bg-slate-600', badge: 'bg-slate-200 text-slate-700', field: 'border-slate-300 bg-slate-50' },
 };
 
-function Section({ tone = 'blue', icon: Icon, title, desc, children }) {
+// สถานะเปิด/ปิดของแต่ละหมวด (หน้าตั้งค่าแบบพับเก็บได้) — เก็บที่หน้าหลัก ส่งผ่าน context ให้ Section ทุกตัว
+const SettingsCtx = createContext({ open: {}, toggle: () => {} });
+
+// หมวดใหญ่: แถบหัวสีเข้มกดพับ/ขยายได้ + อิโมจิ + สรุปสั้น ๆ ทางขวาเมื่อพับอยู่
+function Section({ id, tone = 'blue', emoji, title, desc, summary, children }) {
   const t = TONES[tone];
+  const { open, toggle } = useContext(SettingsCtx);
+  const isOpen = !!open[id];
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <header className={`flex items-center gap-3 border-b px-4 py-3 ${t.head}`}>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${t.chip}`}>{Icon && <Icon className="h-5 w-5" />}</span>
-        <div className="min-w-0">
+    <section id={`set-${id}`} className={`scroll-mt-4 overflow-hidden rounded-2xl border-2 bg-white shadow-sm ${t.ring}`}>
+      <button type="button" onClick={() => toggle(id)} aria-expanded={isOpen} className={`flex w-full items-center gap-3 px-4 py-3 text-left text-white ${t.solid}`}>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/25 text-2xl leading-none">{emoji}</span>
+        <div className="min-w-0 flex-1">
           <h2 className="font-semibold leading-tight">{title}</h2>
-          {desc && <p className="text-xs opacity-80">{desc}</p>}
+          {desc && <p className="truncate text-xs text-white/85">{desc}</p>}
         </div>
-      </header>
-      <div className="space-y-4 p-4">{children}</div>
+        {summary && <span className="hidden shrink-0 rounded-full bg-white/25 px-2.5 py-0.5 text-xs font-medium sm:inline">{summary}</span>}
+        <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+      <div className={isOpen ? 'space-y-3 p-4' : 'hidden'}>{children}</div>
     </section>
   );
 }
 
-function Sub({ step, tone = 'slate', title, hint, children }) {
+// หมวดย่อย: การ์ดพับได้ มีแถบสีด้านซ้าย + อิโมจิ (ค่าเริ่มต้นพับไว้ ยกเว้นสั่ง defaultOpen)
+function Sub({ emoji, tone = 'slate', title, hint, defaultOpen = false, children }) {
   const t = TONES[tone];
+  const [o, setO] = useState(defaultOpen);
   return (
-    <div className={`space-y-3 rounded-xl border border-slate-200 border-l-4 bg-slate-50/70 p-3 ${t.side}`}>
-      <div>
-        <div className="flex items-center gap-2 font-semibold text-slate-800">
-          {step && <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs text-white ${t.num}`}>{step}</span>}
-          {title}
-        </div>
-        {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+    <div className={`overflow-hidden rounded-xl border border-slate-200 border-l-4 bg-white ${t.side}`}>
+      <button type="button" onClick={() => setO(!o)} aria-expanded={o} className={`flex w-full items-center gap-2 px-3 py-2.5 text-left font-semibold text-slate-800 ${t.soft}`}>
+        <span className="text-lg leading-none">{emoji}</span>
+        <span className="flex-1">{title}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${o ? 'rotate-180' : ''}`} />
+      </button>
+      <div className={o ? 'space-y-3 border-t border-slate-100 p-3' : 'hidden'}>
+        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+        {children}
       </div>
-      {children}
     </div>
   );
 }
@@ -81,6 +92,14 @@ function SecretInput({ id, tone = 'slate', badge, label, placeholder, value, onC
     </div>
   );
 }
+
+const NAV = [
+  { id: 'numbering', emoji: '🔢', label: 'เลขทะเบียน', cls: 'bg-blue-600 hover:bg-blue-700' },
+  { id: 'leave', emoji: '🏖️', label: 'สิทธิ์วันลา', cls: 'bg-violet-600 hover:bg-violet-700' },
+  { id: 'holiday', emoji: '🎌', label: 'วันหยุดราชการ', cls: 'bg-amber-500 hover:bg-amber-600' },
+  { id: 'line', emoji: '💬', label: 'แจ้งเตือนไลน์', cls: 'bg-green-600 hover:bg-green-700' },
+  { id: 'vehicle', emoji: '🚗', label: 'ขอใช้รถราชการ', cls: 'bg-rose-600 hover:bg-rose-700' },
+];
 
 // กลุ่มเหตุการณ์แจ้งเตือนไลน์ (คีย์เดิมใน settings/lineNotifyMeta.events ไม่เปลี่ยน)
 const EVENT_GROUPS = [
@@ -114,6 +133,9 @@ export default function SettingsPage() {
   const [lineThaiTargetId, setLineThaiTargetId] = useState('');
   const [lineTargets, setLineTargets] = useState([]);
   const [lineTargetsError, setLineTargetsError] = useState('');
+  const [open, setOpen] = useState({});
+  const toggle = (id) => setOpen((o) => ({ ...o, [id]: !o[id] }));
+  const jump = (id) => { setOpen((o) => ({ ...o, [id]: true })); setTimeout(() => document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); };
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
@@ -183,10 +205,26 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl p-4 lg:p-6">
-      <PageHeader icon={Settings} title="ตั้งค่าระบบ" subtitle="รูปแบบเลขทะเบียนอัตโนมัติ (ขึ้นปีใหม่เริ่มที่ 1 ใหม่) และสิทธิ์วันลาต่อปีงบประมาณ" />
+      <PageHeader icon={Settings} title="ตั้งค่าระบบ" subtitle="เลขทะเบียน · สิทธิ์วันลา · วันหยุด · แจ้งเตือนไลน์ · ขอใช้รถ — กดหัวข้อเพื่อขยาย/พับ แล้วกด “บันทึกการตั้งค่าทั้งหมด” ด้านล่าง" />
       {error ? <ErrorState message={error} /> : !cfg ? <Spinner /> : (
-        <form onSubmit={save} className="space-y-5">
-          <Section tone="blue" icon={Hash} title="รูปแบบเลขทะเบียน" desc="เลขรันอัตโนมัติ ขึ้นปีใหม่เริ่มที่ 1 ใหม่">
+        <form onSubmit={save} className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-slate-700">📌 ไปที่หมวด</span>
+              <span className="ml-auto flex gap-1.5">
+                <button type="button" className="btn btn-outline !py-1 text-xs" onClick={() => setOpen(Object.fromEntries(NAV.map((n) => [n.id, true])))}>📂 ขยายทั้งหมด</button>
+                <button type="button" className="btn btn-outline !py-1 text-xs" onClick={() => setOpen({})}>📁 ย่อทั้งหมด</button>
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {NAV.map((n) => (
+                <button key={n.id} type="button" onClick={() => jump(n.id)} className={`rounded-full px-3 py-1.5 text-sm font-medium text-white shadow-sm ${n.cls}`}>{n.emoji} {n.label}</button>
+              ))}
+            </div>
+          </div>
+          <SettingsCtx.Provider value={{ open, toggle }}>
+          <div className="px-1 text-xs font-bold tracking-wide text-slate-500">⚙️ ตั้งค่าทั่วไป</div>
+          <Section id="numbering" tone="blue" emoji="🔢" title="รูปแบบเลขทะเบียน" desc="เลขรันอัตโนมัติ ขึ้นปีใหม่เริ่มที่ 1 ใหม่" summary={`${cfg.era === 'CE' ? 'ค.ศ.' : 'พ.ศ.'} · ${cfg.digits} หลัก`}>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-600" htmlFor="era">ปีในเลขทะเบียน</label>
@@ -217,7 +255,7 @@ export default function SettingsPage() {
             <p className="text-sm text-slate-500">การเปลี่ยนรูปแบบมีผลกับรายการใหม่เท่านั้น เลขที่ออกไปแล้วจะไม่ถูกแก้ไข ค่าเริ่มต้น: {DEFAULT_NUMBERING.digits} หลัก, พ.ศ.</p>
           </Section>
 
-          <Section tone="emerald" icon={CalendarCheck} title="สิทธิ์วันลาต่อปีงบประมาณ" desc="จำนวนวัน/ปี แยกตามประเภทการลา">
+          <Section id="leave" tone="violet" emoji="🏖️" title="สิทธิ์วันลาต่อปีงบประมาณ" desc="จำนวนวัน/ปี แยกตามประเภทการลา" summary={`${Object.keys(quota || {}).length} ประเภท`}>
             <div className="grid gap-2 sm:grid-cols-2">
               {Object.entries(quota || {}).map(([k, v]) => (
                 <label key={k} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm text-slate-700">{k}
@@ -227,7 +265,7 @@ export default function SettingsPage() {
             </div>
           </Section>
 
-          <Section tone="amber" icon={CalendarX2} title="วันหยุดราชการ" desc="ไม่นับเป็นวันลาเมื่อลาตรงกับวันนี้">
+          <Section id="holiday" tone="amber" emoji="🎌" title="วันหยุดราชการ" desc="ไม่นับเป็นวันลาเมื่อลาตรงกับวันนี้" summary={`${holidays ? holidays.length : 0} วัน`}>
             <details className="rounded-lg bg-amber-50/60 p-2 text-sm text-slate-600">
               <summary className="cursor-pointer font-medium text-amber-800">คำอธิบาย</summary>
               <p className="mt-1">
@@ -262,7 +300,8 @@ export default function SettingsPage() {
             )}
           </Section>
 
-          <Section tone="green" icon={MessageCircle} title="แจ้งเตือนไลน์ (LINE Messaging API)" desc="ใบลา · งานมอบหมาย · เงินยืม · ขอใช้รถ · คิวแพทย์แผนไทย ฯลฯ">
+          <div className="px-1 pt-2 text-xs font-bold tracking-wide text-slate-500">🔔 การแจ้งเตือน</div>
+          <Section id="line" tone="green" emoji="💬" title="แจ้งเตือนไลน์ (LINE Messaging API)" desc="ใบลา · งานมอบหมาย · เงินยืม · ขอใช้รถ · คิวแพทย์แผนไทย ฯลฯ" summary={`${lineMeta.enabled ? '🟢 เปิดอยู่' : '⚪ ปิดอยู่'} · ใช้ช่อง ${lineMeta.activeChannel || '1'}`}>
             <LineQuotaStatus full />
             <details className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
               <summary className="cursor-pointer font-medium text-slate-700">วิธีเตรียม/คำอธิบายการตั้งค่าไลน์ (กดเพื่อดู)</summary>
@@ -279,14 +318,17 @@ export default function SettingsPage() {
               </p>
             </details>
 
-            <Sub step="1" tone="sky" title="ช่องไลน์ (Channel access token)" hint="กรอกเฉพาะตอนต้องการบันทึก/เปลี่ยน — เว้นว่างไว้ = ไม่แก้ไขค่าเดิม (ค่าที่บันทึกแล้วดึงกลับมาดูไม่ได้)">
-              <SecretInput id="lineToken" tone="sky" badge="ช่อง 1 · หลัก" label="Channel access token — ไลน์ช่องที่ 1 (หลัก)" placeholder="วาง token ของบอทตัวที่ 1 ที่นี่" value={lineToken} onChange={setLineToken} />
-              <SecretInput id="lineToken2" tone="emerald" badge="ช่อง 2 · สำรอง" label="Channel access token — ไลน์ช่องที่ 2 (สำรอง เมื่อโควตาช่องแรกเต็ม)" placeholder="วาง token ของบอทตัวที่ 2 ที่นี่" value={lineToken2} onChange={setLineToken2}
-                hint="ใช้ Target ID และการตั้งค่าแจ้งเตือนชุดเดียวกับช่อง 1 ทุกคำสั่ง — ข้อควรรู้: LINE อนุญาตบอท 1 ตัวต่อ 1 กลุ่ม เมื่อสลับช่องต้องเอาบอทตัวเดิมออกจากกลุ่มแล้วเชิญตัวที่จะใช้เข้าแทน และตั้ง Webhook URL ของบอทให้เป็น URL เดียวกับตัวแรก (ปุ่มอนุมัติในไลน์จึงจะทำงาน)" />
-              <SecretInput id="lineToken3" tone="violet" badge="ช่อง 3 · สำรอง" label="Channel access token — ไลน์ช่องที่ 3 (สำรองอีกตัว)" placeholder="วาง token ของบอทตัวที่ 3 ที่นี่" value={lineToken3} onChange={setLineToken3}
-                hint="ใช้ Target ID และการตั้งค่าแจ้งเตือนชุดเดียวกับช่อง 1 ทุกคำสั่ง — ข้อควรรู้: LINE อนุญาตบอท 1 ตัวต่อ 1 กลุ่ม เมื่อสลับช่องต้องเอาบอทตัวเดิมออกจากกลุ่มแล้วเชิญตัวที่จะใช้เข้าแทน และตั้ง Webhook URL ของบอทให้เป็น URL เดียวกับตัวแรก (ปุ่มอนุมัติในไลน์จึงจะทำงาน)" />
-              <SecretInput id="lineToken4" tone="amber" badge="ช่อง 4 · สำรอง" label="Channel access token — ไลน์ช่องที่ 4 (สำรองตัวที่ 3)" placeholder="วาง token ของบอทตัวที่ 4 ที่นี่" value={lineToken4} onChange={setLineToken4}
-                hint="ใช้ Target ID และการตั้งค่าแจ้งเตือนชุดเดียวกับช่อง 1 ทุกคำสั่ง — ข้อควรรู้: LINE อนุญาตบอท 1 ตัวต่อ 1 กลุ่ม เมื่อสลับช่องต้องเอาบอทตัวเดิมออกจากกลุ่มแล้วเชิญตัวที่จะใช้เข้าแทน และตั้ง Webhook URL ของบอทให้เป็น URL เดียวกับตัวแรก (ปุ่มอนุมัติในไลน์จึงจะทำงาน)" />
+            <Sub emoji="🔑" tone="sky" defaultOpen title="ช่องไลน์ 1–4 (Channel access token)" hint="กรอกเฉพาะตอนต้องการบันทึก/เปลี่ยน — เว้นว่างไว้ = ไม่แก้ไขค่าเดิม (ค่าที่บันทึกแล้วดึงกลับมาดูไม่ได้)">
+              <div className="grid gap-2 lg:grid-cols-2">
+              <SecretInput id="lineToken" tone="sky" badge="ช่อง 1 · หลัก" label="Token — ช่องที่ 1" placeholder="วาง token ของบอทตัวที่ 1 ที่นี่" value={lineToken} onChange={setLineToken} />
+              <SecretInput id="lineToken2" tone="emerald" badge="ช่อง 2 · สำรอง" label="Token — ช่องที่ 2" placeholder="วาง token ของบอทตัวที่ 2 ที่นี่" value={lineToken2} onChange={setLineToken2} />
+              <SecretInput id="lineToken3" tone="violet" badge="ช่อง 3 · สำรอง" label="Token — ช่องที่ 3" placeholder="วาง token ของบอทตัวที่ 3 ที่นี่" value={lineToken3} onChange={setLineToken3} />
+              <SecretInput id="lineToken4" tone="amber" badge="ช่อง 4 · สำรอง" label="Token — ช่องที่ 4" placeholder="วาง token ของบอทตัวที่ 4 ที่นี่" value={lineToken4} onChange={setLineToken4} />
+              </div>
+              <p className="rounded-lg bg-sky-50 p-2 text-xs text-sky-900">
+                ℹ️ ทุกช่องใช้ Target ID และการตั้งค่าแจ้งเตือนชุดเดียวกัน · LINE ให้กลุ่มมีบอทได้ครั้งละ 1 ตัว เมื่อสลับช่องต้องเอาบอทตัวเดิมออกจากกลุ่มแล้วเชิญตัวที่จะใช้เข้าแทน ·
+                ตั้ง Webhook URL ของทุกบอทเป็น URL เดียวกัน (ปุ่มอนุมัติในไลน์จึงจะทำงาน) · บัญชีบอทต้องเปิด "อนุญาตให้บัญชีเข้าร่วมแชทกลุ่ม" ไม่งั้นบอทจะออกจากกลุ่มเอง
+              </p>
               <div className="rounded-lg border border-slate-200 bg-white p-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium text-slate-700">ช่องที่ใช้ส่งตอนนี้:</span>
@@ -300,7 +342,7 @@ export default function SettingsPage() {
               </div>
             </Sub>
 
-            <Sub step="2" tone="violet" title="กลุ่มปลายทาง (Target ID)" hint="รหัสกลุ่ม/ผู้ใช้ที่ขึ้นต้นด้วย C… (กลุ่ม) หรือ U… (รายบุคคล) — เว้นว่างไว้ = ไม่แก้ไขค่าเดิม แต่ละกลุ่มต้องใช้รหัสคนละตัว">
+            <Sub emoji="👥" tone="violet" title="กลุ่มปลายทาง (Target ID)" hint="รหัสกลุ่ม/ผู้ใช้ที่ขึ้นต้นด้วย C… (กลุ่ม) หรือ U… (รายบุคคล) — เว้นว่างไว้ = ไม่แก้ไขค่าเดิม แต่ละกลุ่มต้องใช้รหัสคนละตัว">
               <SecretInput id="lineTargetId" tone="violet" badge="กลุ่มหลัก" label="Target ID — กลุ่มหลัก: ใบลา/งานมอบหมาย/เงินยืม/สรุปคิวแพทย์แผนไทย ฯลฯ" placeholder="เช่น Cxxxxxxxx... (กลุ่ม) หรือ Uxxxxxxxx... (รายบุคคล)" value={lineTargetId} onChange={setLineTargetId} />
               <SecretInput id="lineVehicleTargetId" tone="rose" badge="กลุ่มงานรถ" label='Target ID — ไลน์กลุ่ม "ขออนุญาตใช้รถ"' placeholder="เช่น Cxxxxxxxx... (กลุ่มงานรถ)" value={lineVehicleTargetId} onChange={setLineVehicleTargetId}
                 hint='คำขอใช้รถใหม่จะส่งการ์ดปุ่ม "อนุมัติ/ไม่อนุมัติ" เข้ากลุ่มนี้ (กดได้เฉพาะ LINE ของผู้อำนวยการ) พออนุมัติแล้วส่งลิงก์พิมพ์แบบ 3 กลับเข้ากลุ่ม ต้องเชิญบอทเข้ากลุ่มนี้แล้วพิมพ์ข้อความ 1 ครั้งให้ระบบตรวจพบรหัสกลุ่มในรายการด้านล่าง' />
@@ -316,7 +358,7 @@ export default function SettingsPage() {
               </div>
             </Sub>
 
-            <Sub step="3" tone="slate" title="Target ID ที่ตรวจพบล่าสุด (จาก Webhook)" hint="กดปุ่มข้างรายการเพื่อนำรหัสไปใส่ในช่องด้านบนอัตโนมัติ แล้วกด “บันทึก”">
+            <Sub emoji="🔍" tone="slate" title="Target ID ที่ตรวจพบล่าสุด (จาก Webhook)" hint="กดปุ่มข้างรายการเพื่อนำรหัสไปใส่ในช่องด้านบนอัตโนมัติ แล้วกด “บันทึก”">
               {lineTargetsError ? (
                 <p className="text-sm text-rose-600">
                   โหลดไม่สำเร็จ: <code className="break-all">{lineTargetsError}</code> (ส่งข้อความนี้ให้ผู้ดูแลระบบช่วยตรวจสอบ)
@@ -364,7 +406,7 @@ export default function SettingsPage() {
               )}
             </Sub>
 
-            <Sub step="4" tone="amber" title="เลือกเหตุการณ์ที่จะแจ้งเตือน">
+            <Sub emoji="🔔" tone="amber" title="เลือกเหตุการณ์ที่จะแจ้งเตือน + สวิตช์หลัก">
               <label className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-sm font-semibold ${lineMeta.enabled ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-white text-slate-700'}`}>
                 <input type="checkbox" className="h-5 w-5" checked={!!lineMeta.enabled} onChange={(e) => setLineMeta({ ...lineMeta, enabled: e.target.checked })} />
                 เปิดใช้งานแจ้งเตือนไลน์ (สวิตช์หลัก)
@@ -389,10 +431,11 @@ export default function SettingsPage() {
             </Sub>
           </Section>
 
-          <Section tone="rose" icon={Car} title="ระบบขออนุญาตใช้ยานพาหนะราชการ" desc="ทะเบียนรถ · ประเภทภารกิจ · สถานที่ปลายทาง">
+          <div className="px-1 pt-2 text-xs font-bold tracking-wide text-slate-500">🚗 งานยานพาหนะ</div>
+          <Section id="vehicle" tone="rose" emoji="🚗" title="ระบบขออนุญาตใช้ยานพาหนะราชการ" desc="ทะเบียนรถ · ประเภทภารกิจ · สถานที่ปลายทาง" summary={`รถ ${fleet ? fleet.length : 0} คัน`}>
             <p className="text-sm text-slate-500">จัดการรายชื่อยานพาหนะของหน่วยงาน ประเภทภารกิจ และสถานที่ปลายทางมาตรฐาน ที่จะใช้เป็นช้อยในฟอร์มขอใช้รถ — เปลี่ยนที่นี่จุดเดียว มีผลทุกจุดที่ใช้งาน</p>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="border-l-4 border-rose-500 pl-2 text-sm font-semibold text-slate-800">ทะเบียนยานพาหนะ</h3>
+            <Sub emoji="🚙" tone="rose" defaultOpen title="ทะเบียนยานพาหนะ">
+            <div className="flex justify-end">
               <button type="button" className="btn btn-outline !py-1 text-xs" onClick={() => window.open(`${window.location.origin}${window.location.pathname}#/print-vehicle-qr`, '_blank')}>🖨️ พิมพ์ป้าย QR Code รถ</button>
             </div>
             {!fleet ? <Spinner /> : (
@@ -458,7 +501,9 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <h3 className="mb-2 mt-2 border-l-4 border-violet-500 pl-2 text-sm font-semibold text-slate-800">ประเภทภารกิจ</h3>
+            </Sub>
+
+            <Sub emoji="🎯" tone="violet" title="ประเภทภารกิจ">
             {!missionTypes ? <Spinner /> : (
               <div className="mb-4 space-y-2">
                 <div className="max-h-96 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
@@ -498,7 +543,9 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <h3 className="mb-2 mt-2 border-l-4 border-teal-500 pl-2 text-sm font-semibold text-slate-800">สถานที่ปลายทาง</h3>
+            </Sub>
+
+            <Sub emoji="📍" tone="teal" title="สถานที่ปลายทาง">
             {!destinations ? <Spinner /> : (
               <div className="space-y-2">
                 <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
@@ -523,7 +570,9 @@ export default function SettingsPage() {
                 <p className="text-xs text-slate-400">ผู้ใช้ทั่วไปยังเลือก "อื่น ๆ (ระบุ)" แล้วพิมพ์เองได้เสมอในฟอร์มขอใช้รถ (เฟสถัดไป)</p>
               </div>
             )}
+            </Sub>
           </Section>
+          </SettingsCtx.Provider>
 
           <div className="sticky bottom-0 z-10 -mx-4 border-t border-brand-100 bg-white/90 px-4 py-3 backdrop-blur lg:-mx-6 lg:px-6">
             <button className="btn btn-primary w-full sm:w-auto" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} บันทึกการตั้งค่าทั้งหมด</button>
