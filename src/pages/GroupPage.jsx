@@ -1,6 +1,6 @@
 import { Navigate, useParams } from 'react-router-dom';
 import MenuLink from '../components/MenuLink';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { GROUPS } from '../config/menu';
 import { canRead } from '../lib/roles';
@@ -21,6 +21,40 @@ export default function GroupPage() {
           <p className="text-sm text-white/80">{items.filter((i) => i.ready).length} งานที่ใช้ได้ · เลือกงานที่ต้องการ</p>
         </div>
       </div>
+      {g.key === 'admin' && (
+        <section className="mb-5 overflow-hidden rounded-2xl border-4 border-amber-400 bg-amber-50 shadow-md">
+          <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-amber-500 to-red-500 px-4 py-2.5 text-white">
+            <span className="text-xl">📌</span>
+            <h2 className="font-bold">ลิงก์สำคัญงานธุรการ</h2>
+            <span className="text-blink ml-auto rounded-full bg-white px-3 py-1 text-sm font-bold text-red-600">⏰ ต้องเช็คหนังสือทุกเช้า เวลา 08.30 น.</span>
+          </div>
+          <div className="space-y-3 p-4">
+            <a href="https://www.sakonhealthconnect.com/#systems" target="_blank" rel="noreferrer"
+              className="flex items-center gap-3 rounded-xl border-2 border-sky-300 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-lg">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-2xl text-white">🏛️</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-sky-700">ลิงก์ที่ 1</div>
+                <div className="font-bold text-slate-800">เว็บกองสาธารณสุข องค์การบริหารส่วนจังหวัดสกลนคร</div>
+                <div className="truncate text-xs text-slate-500">sakonhealthconnect.com</div>
+              </div>
+              <ExternalLink className="h-5 w-5 shrink-0 text-sky-600" />
+            </a>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="arrow-nudge shrink-0 text-4xl sm:text-5xl" aria-hidden="true">👉</span>
+              <a href="http://1.20.86.110/sakonpao/pg/login.php" target="_blank" rel="noreferrer"
+                className="link-blink flex min-w-0 flex-1 items-center gap-3 rounded-xl border-4 border-red-600 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-xl">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-orange-500 text-3xl text-white">📨</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-blink text-xs font-bold text-red-600">🔔 ลิงก์ที่ 2 · เช็คทุกเช้า 08.30 น.</div>
+                  <div className="text-lg font-extrabold text-slate-900">ระบบงานธุรการสารบรรณอิเล็กทรอนิกส์</div>
+                  <div className="truncate text-xs text-slate-500">1.20.86.110/sakonpao — เข้าสู่ระบบเพื่อตรวจหนังสือเข้าใหม่</div>
+                </div>
+                <ExternalLink className="h-6 w-6 shrink-0 text-red-600" />
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((i) => (
           <MenuLink key={i.key} item={i} className={`card group relative flex flex-col gap-2 p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${i.ready ? '' : 'opacity-70'} ${i.manual ? 'sm:col-span-2 lg:col-span-3 !border-2 !border-dashed !border-sky-400 bg-gradient-to-r from-sky-50 via-white to-cyan-50' : ''}`}>
