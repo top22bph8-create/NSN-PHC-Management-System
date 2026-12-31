@@ -124,9 +124,13 @@ export async function createOutgoingNumbered({ fy, data }) {
   const newRef = doc(collection(db, 'outgoing'));
   let number = '';
   let seq = 0;
+  // เลขถัดไป = เลขสูงสุดของ "รายการที่มีอยู่จริง" ในปีงบนี้ + 1 (ไม่ยึดตัวนับเก่า) — กันเลขข้ามเมื่อเคยลบรายการทดสอบ/รายการที่ผิดไปแล้ว
+  // (เดิมใช้ตัวนับอย่างเดียว ทำให้ลบรายการเลขที่ 1-2 แล้วรายการใหม่ได้เลขที่ 3) ส่วนช่องว่างกลางเล่มที่เกิดจากการลบจะไม่ถูกเติม
+  const existing = await getDocs(query(collection(db, 'outgoing'), where('fy', '==', fy)));
+  const maxExisting = existing.docs.reduce((m, d) => { const x = d.data(); return x.insertSeq ? m : Math.max(m, Number(x.baseSeq) || 0); }, 0);
   await runTransaction(db, async (tx) => {
     const c = await tx.get(counterRef);
-    seq = (c.exists() ? c.data().last : 0) + 1;
+    seq = maxExisting + 1;
     number = formatOutgoing(seq);
     tx.set(counterRef, { last: seq, updatedAt: serverTimestamp() });
     tx.set(newRef, {
