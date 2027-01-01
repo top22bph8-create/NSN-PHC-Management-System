@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Classes\j2claim]
+@="URL:J2Claim Launcher"
+"URL Protocol"=""
+
+[HKEY_CURRENT_USER\Software\Classes\j2claim\shell\open\command]
+@="cmd.exe /c for %f in (\"%USERPROFILE%\\Desktop\\J2Claim_RH12.appref-ms\" \"%OneDrive%\\Desktop\\J2Claim_RH12.appref-ms\") do if exist \"%~f\" start \"\" \"%~f\""
