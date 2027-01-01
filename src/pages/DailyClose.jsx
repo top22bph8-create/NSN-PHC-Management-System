@@ -69,12 +69,13 @@ export default function DailyClose() {
   const ageMin = upd ? Math.round((Date.now() - upd.getTime()) / 60000) : 0;
 
   const copy = (t) => { navigator.clipboard?.writeText(t).catch(() => {}); setCopied(t); setTimeout(() => setCopied(''), 1500); };
-  const cmdText = () => `ปิดสิทธิ์แบบกลุ่ม วันที่ ${day} ทั้งหมด ${readyList.length} ราย (ผ่านเงื่อนไข: เสร็จสิ้น + มี Claim Code + มียอดเรียกเก็บ, ยอดรวม ${sumReady.toFixed(2)} บาท)\nวิสิต: ${readyList.map((x) => x.v).join(', ')}\nยืนยันให้ปิดสิทธิ์ทั้งหมดนี้ใน J2Claim ได้เลย`;
-  const openJ2 = () => { // เปิด J2Claim บนเครื่องนี้ผ่านตัวช่วย j2claim:// (ติดตั้งครั้งเดียวด้วยไฟล์ j2claim-setup.reg)
-    try { const a = document.createElement('a'); a.href = 'j2claim://open'; document.body.appendChild(a); a.click(); a.remove(); } catch { /* ไม่เป็นไร */ }
-  };
+  const cmdText = () => `ปิดสิทธิ์แบบกลุ่ม วันที่ ${day} ทั้งหมด ${readyList.length} ราย (ผ่านเงื่อนไข: เสร็จสิ้น + มี Claim Code + ยังไม่ปิด)\nวิสิต: ${readyList.map((x) => x.v).join(', ')}\nยืนยันให้ปิดสิทธิ์ทั้งหมดนี้ใน J2Claim ได้เลย`;
+  const launch = (href) => { try { const a = document.createElement('a'); a.href = href; document.body.appendChild(a); a.click(); a.remove(); } catch { /* ไม่เป็นไร */ } };
+  const openJ2 = () => launch('j2claim://open'); // เปิด J2Claim อย่างเดียว (j2claim-setup.reg)
+  // ปุ่มหลัก: สั่งโปรแกรมบนเครื่อง (j2claim-autoclose.ps1) เปิด J2Claim หน้าปิดสิทธิ์ แล้วกดปุ่ม "ปิดสิทธิ" เฉพาะรายที่ระบุ — ติดตั้งครั้งเดียวด้วย j2claim-auto-setup.reg
+  const autoUrl = () => `j2claimauto://close?d=${day}&v=${readyList.map((x) => x.v).join(',')}`;
   const copyCmd = () => { navigator.clipboard?.writeText(cmdText()).catch(() => {}); setBulkCopied(true); setTimeout(() => setBulkCopied(false), 4000); };
-  const closeNow = () => { copyCmd(); openJ2(); setSent(true); setTimeout(() => setSent(false), 90000); };
+  const closeNow = () => { launch(autoUrl()); setSent(true); setTimeout(() => setSent(false), 90000); };
 
   const ssTime = toDate(ss?.updatedAt);
   const rightTop = top(ss?.byRight, 6); const dxTop = (ss?.topDx || []).slice(0, 6);
@@ -95,17 +96,18 @@ export default function DailyClose() {
           <>
             <button type="button" onClick={closeNow} className="flex w-full items-center justify-center gap-4 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 px-4 py-6 text-white shadow-xl transition hover:brightness-110 active:scale-[0.99]">
               <Lock className="h-12 w-12 shrink-0" />
-              <span className="text-left leading-tight"><span className="block text-3xl font-extrabold">ปิดสิทธิ์ {readyList.length} ราย</span><span className="block text-base font-medium text-white/90">กดที่นี่ · ยอดรวม {sumReady.toFixed(2)} บาท</span></span>
+              <span className="text-left leading-tight"><span className="block text-3xl font-extrabold">ปิดสิทธิ์ {readyList.length} ราย</span><span className="block text-base font-medium text-white/90">กดที่นี่ · เปิด J2Claim แล้วปิดสิทธิ์ให้อัตโนมัติ</span></span>
             </button>
             {sent && (
               <div className="rounded-xl border-2 border-emerald-400 bg-emerald-50 p-3 text-center text-lg font-bold text-emerald-900" role="status">
-                ✅ คัดลอกคำสั่งแล้ว → ไปที่แชท Claude กด <span className="rounded bg-white px-2 py-0.5 ring-1 ring-emerald-300">Ctrl + V</span> แล้วกด <span className="rounded bg-white px-2 py-0.5 ring-1 ring-emerald-300">Enter</span>
-                <div className="mt-1 text-sm font-normal text-emerald-800">J2Claim กำลังเปิดบนเครื่องนี้ — ล็อกอินไว้แล้วรอ อย่าขยับเมาส์ตอน Claude ปิดสิทธิ์</div>
+                ✅ ส่งคำสั่งให้โปรแกรมบนเครื่องแล้ว — ถ้าเบราว์เซอร์ถาม ให้กด "เปิด"
+                <div className="mt-1 text-sm font-normal text-emerald-800">จะมีหน้าต่างให้กด OK แล้ว <b>อย่าขยับเมาส์</b> จนกว่าจะขึ้นว่าเสร็จ · ยังไม่ได้ติดตั้งครั้งแรก? ใช้ลิงก์ด้านล่าง</div>
               </div>
             )}
             <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500">
               <button type="button" onClick={openJ2} className="underline hover:text-slate-700">เปิด J2Claim อย่างเดียว</button>
-              <button type="button" onClick={copyCmd} className="underline hover:text-slate-700">{bulkCopied ? 'คัดลอกแล้ว' : 'คัดลอกคำสั่งอย่างเดียว'}</button>
+              <a className="underline hover:text-slate-700" href={`${import.meta.env.BASE_URL}j2claim-auto-setup.reg`} download>ติดตั้งปุ่มปิดสิทธิ์อัตโนมัติ (ครั้งแรก)</a>
+              <button type="button" onClick={copyCmd} className="underline hover:text-slate-700">{bulkCopied ? 'คัดลอกแล้ว' : 'คัดลอกคำสั่งไปให้ Claude ปิดให้'}</button>
               <a className="underline hover:text-slate-700" href={`${import.meta.env.BASE_URL}j2claim-setup.reg`} download>ติดตั้งตัวช่วยเปิด J2Claim (ครั้งแรก)</a>
             </div>
           </>

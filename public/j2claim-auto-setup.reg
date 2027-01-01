@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Classes\j2claimauto]
+@="URL:J2Claim Auto Close"
+"URL Protocol"=""
+
+[HKEY_CURRENT_USER\Software\Classes\j2claimauto\shell\open\command]
+@="powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"C:\\nsn-sync\\j2claim-autoclose.ps1\" -Url \"%1\""
