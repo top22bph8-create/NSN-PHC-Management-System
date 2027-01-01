@@ -1,5 +1,6 @@
 // เครื่องมือรายงาน NCD: ส่งออก Excel (ทั้งหมด / แยกรายหมู่บ้าน / ใบรหัสสำหรับคีย์ JHCIS) และหน้าต่าง "นำเข้า JHCIS"
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
 import { normalizeRole } from '../../lib/roles';
@@ -315,6 +316,13 @@ export function JhcisModal({ rows, onClose, onAuthen, defaultName = '', forceScr
               {onAuthen && <button type="button" className="btn btn-outline !py-1.5 text-xs" onClick={onAuthen}><User className="h-4 w-4" /> เปิดคิว Authen</button>}
             </div>
             {chk && <ul className="max-h-56 space-y-1 overflow-y-auto text-xs">{pending.slice(0, 200).map((r) => <li key={r.id} className="rounded-lg bg-white p-2 ring-1 ring-amber-100"><b>{r.name}</b> <span className="font-mono text-slate-500">{fmtC(r.cid) || 'ไม่มีเลขบัตร'}</span><div className="text-slate-600">{reason(r)}</div></li>)}{pending.length > 200 && <li className="text-slate-500">…และอีก {pending.length - 200} ราย</li>}</ul>}
+          </div>
+        )}
+        {(doneToday > 0 || queued > 0) && (
+          <div className="special-blink rounded-xl border-[3px] border-rose-500 bg-rose-50 p-3 text-xs text-rose-900">
+            <div className="text-sm font-extrabold">🚨 ขั้นต่อไป: ปิดสิทธิ์วันนี้ (ใน J2Claim)</div>
+            <p className="mt-1">หลังนำเข้า JHCIS แล้ว ให้เปิด Authen → ดึง Claim Code → <b>ปิดสิทธิ์ในวันเดียวกัน</b> ครบทุกรายของวันนี้ ทั้ง NCD / Hep / สาวไทยแก้มแดง (ปิดย้อนหลังข้ามวันไม่ได้)</p>
+            <Link to="/daily-close" onClick={onClose} className="btn btn-primary mt-2 !py-1.5 text-xs">🛡️ ไปหน้า “ตรวจสอบบริการและปิดสิทธิ์รายวัน”</Link>
           </div>
         )}
         {msg && <div className="flex items-start gap-2 text-emerald-700" role="status"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{msg}</span></div>}

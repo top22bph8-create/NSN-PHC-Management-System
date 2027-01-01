@@ -63,6 +63,7 @@ export const GROUPS = [
   {
     key: 'info', title: 'งานข้อมูลข่าวสารและสารสนเทศ', emoji: '🌐', icon: Globe, tone: 'from-violet-500 to-purple-600', soft: 'bg-violet-50 text-violet-700',
     items: [
+      { key: 'daily-close', label: 'ตรวจสอบบริการและปิดสิทธิ์รายวัน', path: '/daily-close', icon: ShieldCheck, emoji: '🚨', special: true, ready: true, module: 'daily-close', tone: 'from-rose-600 to-orange-500', desc: 'ตรวจบริการที่นำเข้า JHCIS วันนี้ทุกโครงการ แล้วพาปิดสิทธิ์ใน J2Claim — ให้บริการ · Authen · ปิดสิทธิ์ · Claim Code ต้องเป็นวันเดียวกัน' },
       { key: 'pop-export', label: 'รายงานประชากรตามเงื่อนไข (ส่งออก Excel)', path: '/pop-export', icon: Activity, ready: true, module: 'pop-export', tone: 'from-violet-600 to-fuchsia-500', desc: 'เลือกกลุ่มอายุ หมู่บ้าน เพศ สิทธิ สถานบริการ แล้วส่งออกรายชื่อและตารางสรุปเป็น Excel' },
       { key: 'pp-fee', label: 'รายงานผลงาน P&P Fee Schedule 2570', path: '/pp-fee', icon: Activity, ready: true, module: 'pp-fee', tone: 'from-emerald-600 to-teal-500', desc: 'ผลงานตามกิจกรรมจาก JHCIS + ประมาณการเงินที่พึงได้รับจาก สปสช.' },
       { key: 'service-stats', label: 'รายงานสถานะการให้บริการของ รพ.สต.', path: '/service-stats', icon: Activity, ready: true, module: 'service-stats', tone: 'from-sky-600 to-cyan-500', desc: 'แดชบอร์ดผู้รับบริการ รายวัน/ช่วงวันที่/รายเดือน/รายปี จาก JHCIS' },

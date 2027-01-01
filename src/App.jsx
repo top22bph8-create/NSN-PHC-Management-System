@@ -19,6 +19,7 @@ const ReceivableReport = lazy(() => import('./modules/pm/ReceivableReport'));
 const RightsRegistry = lazy(() => import('./pages/RightsRegistry'));
 const PopExport = lazy(() => import('./pages/PopExport'));
 const PPFee = lazy(() => import('./pages/PPFee'));
+const DailyClose = lazy(() => import('./pages/DailyClose'));
 const NcdScreening = lazy(() => import('./pages/NcdScreening'));
 const IronProgram = lazy(() => import('./pages/IronProgram'));
 const TripPansuk = lazy(() => import('./pages/TripPansuk'));
@@ -242,6 +243,7 @@ function Shell() {
           <Route path="vhv-signin" element={<Guard module="vhv-signin"><VhvSignIn /></Guard>} />
           <Route path="hep-screening" element={<Guard module="hep-screening"><HepScreening /></Guard>} />
           <Route path="pp-fee" element={<Guard module="pp-fee"><PPFee /></Guard>} />
+          <Route path="daily-close" element={<Guard module="daily-close"><DailyClose /></Guard>} />
           <Route path="pm-info" element={<Guard module="pm-info"><PmInfo /></Guard>} />
           <Route path="pm-info/hospital-debt" element={<Guard module="pm-info"><HospitalDebt /></Guard>} />
           <Route path="pm-info/receivable" element={<Guard module="pm-info"><ReceivableReport /></Guard>} />

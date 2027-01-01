@@ -114,9 +114,10 @@ export default function GroupPage() {
         {items.map((i, idx) => {
           const pc = g.key === 'admin' ? PASTELS[idx % PASTELS.length] : null;
           return (
-          <MenuLink key={i.key} item={i} className={`card group ${pc ? pc.bd : ''} relative flex flex-col gap-2 p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${i.ready ? '' : 'opacity-70'} ${i.manual ? 'sm:col-span-2 lg:col-span-3 !border-2 !border-dashed !border-sky-400 bg-gradient-to-r from-sky-50 via-white to-cyan-50' : ''}`}>
+          <MenuLink key={i.key} item={i} className={`card group ${pc ? pc.bd : ''} relative flex flex-col gap-2 p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${i.ready ? '' : 'opacity-70'} ${i.manual ? 'sm:col-span-2 lg:col-span-3 !border-2 !border-dashed !border-sky-400 bg-gradient-to-r from-sky-50 via-white to-cyan-50' : ''} ${i.special ? 'special-blink sm:col-span-2 lg:col-span-3 !border-4 !border-rose-500 bg-gradient-to-r from-rose-50 via-white to-orange-50' : ''}`}>
             <div className={`flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${pc ? pc.ic : (i.tone || g.tone)} text-white shadow-sm`}><i.icon className="h-6 w-6" /></div>
-            <div className={`font-bold ${pc ? pc.tx : 'text-slate-800'}`}>{i.manual && i.emoji && <span className="emoji-blink mr-1.5 text-xl">{i.emoji}</span>}{i.label}</div>
+            <div className={`font-bold ${pc ? pc.tx : 'text-slate-800'}`}>{(i.manual || i.special) && i.emoji && <span className="emoji-blink mr-1.5 text-xl">{i.emoji}</span>}{i.label}</div>
+            {i.special && <span className="text-blink absolute right-4 top-4 rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white shadow">⭐ เมนูพิเศษ · ทำทุกวัน</span>}
             {i.manual && <span className="absolute right-4 top-4 rounded-full bg-sky-600 px-3 py-1 text-xs font-bold text-white shadow">📖 คู่มือ</span>}
             {i.desc && <div className="text-sm text-slate-500">{i.desc}</div>}
             {!i.ready && <span className="w-fit rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">เร็วๆ นี้</span>}

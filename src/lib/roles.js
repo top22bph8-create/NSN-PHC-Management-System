@@ -63,6 +63,7 @@ export const ACCESS = {
   'pm-info': { read: ALL, write: ALL },
   'rights-registry': { read: ALL, write: [] },
   'pp-fee': { read: ALL, write: [] },
+  'daily-close': { read: ALL, write: [] },
   'pop-export': { read: ALL, write: [] },
   outbreak: { read: ALL, write: ALL },
   survey: { read: ALL, write: ALL },
