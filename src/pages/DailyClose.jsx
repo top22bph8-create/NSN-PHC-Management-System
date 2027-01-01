@@ -86,18 +86,12 @@ export default function DailyClose() {
       <PageHeader title="ตรวจสอบบริการและปิดสิทธิ์รายวัน" subtitle={`ประจำวันที่ ${day.split('-').reverse().join('/')}`} />
 
       {/* 1) ปุ่มเดียว */}
-      <section className={`card space-y-3 p-5 ${readyList.length ? 'special-blink !border-4 !border-rose-500' : ''}`}>
-        {dc === undefined ? <p className="text-sm text-slate-500">กำลังโหลด...</p> : dc === null ? (
-          <div className="space-y-2 text-center">
-            <div className="text-lg font-bold text-slate-700">ยังไม่มีข้อมูลของวันนี้</div>
-            <p className="text-sm text-slate-500">ที่เครื่อง JHCIS ดับเบิลคลิก <b>closeready-push.bat</b> แล้วรีเฟรชหน้านี้</p>
-            <button type="button" onClick={() => copy('closeready-push.bat')} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700 hover:bg-slate-200"><ClipboardCopy className="h-3 w-3" /> {copied === 'closeready-push.bat' ? 'คัดลอกแล้ว' : 'closeready-push.bat'}</button>
-          </div>
-        ) : readyList.length > 0 ? (
+      <section className="card special-blink space-y-3 !border-4 !border-rose-500 p-5">
+        {dc === undefined ? <p className="text-sm text-slate-500">กำลังโหลด...</p> : (
           <>
             <button type="button" onClick={closeNow} className="flex w-full items-center justify-center gap-4 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 px-4 py-6 text-white shadow-xl transition hover:brightness-110 active:scale-[0.99]">
               <Lock className="h-12 w-12 shrink-0" />
-              <span className="text-left leading-tight"><span className="block text-3xl font-extrabold">ปิดสิทธิ์ {readyList.length} ราย</span><span className="block text-base font-medium text-white/90">กดที่นี่ · เปิด J2Claim แล้วปิดสิทธิ์ให้อัตโนมัติ</span></span>
+              <span className="text-left leading-tight"><span className="block text-3xl font-extrabold">{readyList.length > 0 ? `ปิดสิทธิ์ ${readyList.length} ราย` : 'ตรวจและปิดสิทธิ์วันนี้'}</span><span className="block text-base font-medium text-white/90">กดที่นี่ · เปิด J2Claim แล้วปิดสิทธิ์ให้อัตโนมัติ{readyList.length === 0 ? ' (โปรแกรมตรวจรายการในตารางเอง)' : ''}</span></span>
             </button>
             {sent && (
               <div className="rounded-xl border-2 border-emerald-400 bg-emerald-50 p-3 text-center text-lg font-bold text-emerald-900" role="status">
@@ -112,13 +106,9 @@ export default function DailyClose() {
               <a className="underline hover:text-slate-700" href={`${import.meta.env.BASE_URL}j2claim-setup.reg`} download>ติดตั้งตัวช่วยเปิด J2Claim (ครั้งแรก)</a>
             </div>
           </>
-        ) : (
-          <div className="space-y-1 text-center">
-            <div className="text-lg font-bold text-slate-700">ตอนนี้ยังไม่มีรายที่พร้อมปิดสิทธิ์</div>
-            <p className="text-sm text-slate-500">ต้องเสร็จสิ้น + มี Claim Code + มียอดเรียกเก็บ — ดูสาเหตุในตารางด้านล่าง</p>
-          </div>
         )}
-        {upd && <div className={`text-center text-xs ${ageMin > 30 ? 'font-bold text-amber-700' : 'text-slate-400'}`}>ข้อมูลเมื่อ {upd.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.{ageMin > 30 ? ' (เก่ากว่า 30 นาที — รัน closeready-push.bat อีกรอบก่อนปิด)' : ''}</div>}
+        {dc === null && <div className="text-center text-xs text-amber-700">ยังไม่มีข้อมูลสรุปของวันนี้ — กดปุ่มได้ตามปกติ โปรแกรมจะตรวจรายการใน J2Claim เอง (เปิด closeready-loop.bat ไว้เพื่อให้ตัวเลขบนหน้านี้อัปเดตเอง)</div>}
+        {upd && <div className={`text-center text-xs ${ageMin > 30 ? 'font-bold text-amber-700' : 'text-slate-400'}`}>ข้อมูลเมื่อ {upd.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.{ageMin > 30 ? ' (เก่ากว่า 30 นาที — เปิด closeready-loop.bat ไว้ให้อัปเดตเอง)' : ''}</div>}
       </section>
 
       {/* 2) ตัวเลขวันนี้ — บริการทั่วไป + คัดกรอง + สถานะปิดสิทธิ์ */}
