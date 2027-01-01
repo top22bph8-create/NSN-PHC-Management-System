@@ -73,7 +73,8 @@ export default function DailyClose() {
   const launch = (href) => { try { const a = document.createElement('a'); a.href = href; document.body.appendChild(a); a.click(); a.remove(); } catch { /* ไม่เป็นไร */ } };
   const openJ2 = () => launch('j2claim://open'); // เปิด J2Claim อย่างเดียว (j2claim-setup.reg)
   // ปุ่มหลัก: สั่งโปรแกรมบนเครื่อง (j2claim-autoclose.ps1) เปิด J2Claim หน้าปิดสิทธิ์ แล้วกดปุ่ม "ปิดสิทธิ" เฉพาะรายที่ระบุ — ติดตั้งครั้งเดียวด้วย j2claim-auto-setup.reg
-  const autoUrl = () => `j2claimauto://close?d=${day}&v=${readyList.map((x) => x.v).join(',')}`;
+  const skipList = [...(dc?.notdone || []), ...(dc?.noclaim || [])].map((x) => x.v); // รายที่เว็บรู้ว่ายังไม่พร้อม — สคริปต์จะข้าม นอกนั้นที่ปุ่มปิดสิทธิ์กดได้และเป็นของวันนี้ = ปิดทั้งหมด
+  const autoUrl = () => `j2claimauto://close?d=${day}&x=${skipList.join(',')}`;
   const copyCmd = () => { navigator.clipboard?.writeText(cmdText()).catch(() => {}); setBulkCopied(true); setTimeout(() => setBulkCopied(false), 4000); };
   const closeNow = () => { launch(autoUrl()); setSent(true); setTimeout(() => setSent(false), 90000); };
 
