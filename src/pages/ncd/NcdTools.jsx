@@ -250,6 +250,9 @@ export function JhcisModal({ rows, onClose, onAuthen, defaultName = '', forceScr
   const pending = rows.filter((r) => r.jhcis !== 'done'); // คงค้างทั้งหมด (ยังไม่เข้า JHCIS)
   const effScr = scr || forced?.username || staff.def; const sp = (staffList || []).find((x) => x.username === effScr);
   const noScr = toQueue.filter((r) => !r.screener?.username).length;
+  // เตือน: รายการที่จะนำเข้าซึ่งวันที่ตรวจไม่ใช่วันนี้ → Authen/ปิดสิทธิ์วันนี้จะไม่ตรงวันที่ให้บริการ (เงื่อนไข สปสช.: ให้บริการ/Authen/ปิดสิทธิ์ต้องวันเดียวกัน)
+  const stale = useMemo(() => { const t = todayStr(); return [...toQueue, ...errs].filter((r) => r.screenDate && String(r.screenDate).slice(0, 10) < t); }, [toQueue, errs]);
+  const staleDays = useMemo(() => { const m = {}; stale.forEach((r) => { const d = String(r.screenDate).slice(0, 10); m[d] = (m[d] || 0) + 1; }); return Object.entries(m).sort(); }, [stale]);
   const reason = (r) => (r.jhcis === 'error' ? `ผิดพลาด: ${r.jhcisError || '-'}` : r.source === 'asm' && r.review !== 'approved' ? 'รอเจ้าหน้าที่ตรวจสอบ (อสม.)' : r.jhcis === 'queued' ? 'อยู่ในคิว — รอเครื่อง JHCIS รัน ncd-import.bat' : !r.cid || String(r.cid).length !== 13 ? 'ยังไม่ส่งเข้าคิว · ไม่มีเลขบัตร 13 หลัก (เขียนลง JHCIS ไม่ได้)' : 'ยังไม่ส่งเข้าคิว — กดนำเข้า JHCIS');
   // นำเข้า JHCIS ในปุ่มเดียว: ใส่ผู้คัดกรอง (เฉพาะรายการที่ยังไม่ระบุ) + เข้าคิวส่ง — เครื่อง JHCIS จะเขียนลงฐานตามคิวและแจ้งผลกลับ
   const importNow = async () => {
@@ -292,6 +295,13 @@ export function JhcisModal({ rows, onClose, onAuthen, defaultName = '', forceScr
         {noScr > 0 && <p className="text-xs text-slate-600">{sp ? `รายการที่ยังไม่ระบุผู้คัดกรอง ${noScr} รายการ จะใช้ ${staffLabel(sp)}` : `มี ${noScr} รายการที่ยังไม่ระบุผู้คัดกรอง — จะลงด้วยผู้ใช้เริ่มต้นของระบบ ถ้าไม่เลือก`}</p>}
         {doneAll > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3"><div className="min-w-0 flex-1"><div className="font-semibold text-indigo-900">📑 รายงานหลังนำเข้า JHCIS</div><div className="text-xs text-indigo-800">ผู้รับบริการวันนี้ · เปิดสิทธิ์และนำเข้าสำเร็จ · ผลคัดกรอง ปกติ/ผิดปกติ (พิมพ์/PDF/Excel)</div></div><button type="button" className="btn btn-primary !py-1.5 text-xs" onClick={() => setRep(true)}><FileText className="h-4 w-4" /> เปิดรายงาน</button></div>}
         {rep && <ImportReports rows={rows} villages={villages} onClose={() => setRep(false)} />}
+        {stale.length > 0 && (
+          <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-xs text-red-900" role="alert">
+            <div className="text-sm font-bold">⚠️ มี {stale.length} รายที่วันที่ตรวจไม่ใช่วันนี้</div>
+            <p className="mt-1">วันที่ตรวจ: {staleDays.map(([d, n]) => `${d.split('-').reverse().join('/')} (${n} ราย)`).join(' · ')}</p>
+            <p className="mt-1">เงื่อนไข สปสช.: <b>ให้บริการ · เปิด Authen · ปิดสิทธิ์ และ Claim Code ต้องเป็นวันเดียวกัน</b> — ถ้านำเข้า JHCIS ตอนนี้ วิสิตจะเป็นวันที่ตรวจจริง แต่ Authen/ปิดสิทธิ์วันนี้จะไม่ตรงวัน อาจปิดสิทธิ์/เบิกไม่ได้ ควรตรวจสอบก่อนนำเข้า (ครั้งต่อไปให้ Authen และนำเข้าในวันที่ตรวจ)</p>
+          </div>
+        )}
         <ImportSummary rows={rows} />
         <ImportAll rows={rows} defaultName={defaultName} pickSp={forceScreener ? sp : null} force={forceScreener} />
         <button type="button" className="btn btn-outline w-full" disabled={busy || (!toQueue.length && !errs.length)} onClick={importNow}><Send className="h-4 w-4" /> {busy ? 'กำลังส่ง...' : `ส่งเข้าคิวอย่างเดียว (${toQueue.length + errs.length} รายการ) — ยังไม่ลงฐาน`}</button>
