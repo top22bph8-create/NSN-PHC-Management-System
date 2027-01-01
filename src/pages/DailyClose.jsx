@@ -63,6 +63,7 @@ export default function DailyClose() {
   const c = dc?.counts || {};
   const totalVisits = Object.values(c).reduce((n, x) => n + (Number(x) || 0), 0);
   const general = Math.max(0, totalVisits - screenToday);
+  const pendingTotal = (Number(c.ready) || 0) + (Number(c.nomoney) || 0) + (Number(c.noclaim) || 0) + (Number(c.notdone) || 0); // ค้างปิดสิทธิ์ทั้งหมด (ยังไม่ปิด)
   const readyList = useMemo(() => (dc?.ready || []).slice().sort((a, b) => a.v - b.v), [dc]);
   const sumReady = useMemo(() => readyList.reduce((n, x) => n + (Number(x.a) || 0), 0), [readyList]);
   const upd = toDate(dc?.updatedAt);
@@ -73,8 +74,7 @@ export default function DailyClose() {
   const launch = (href) => { try { const a = document.createElement('a'); a.href = href; document.body.appendChild(a); a.click(); a.remove(); } catch { /* ไม่เป็นไร */ } };
   const openJ2 = () => launch('j2claim://open'); // เปิด J2Claim อย่างเดียว (j2claim-setup.reg)
   // ปุ่มหลัก: สั่งโปรแกรมบนเครื่อง (j2claim-autoclose.ps1) เปิด J2Claim หน้าปิดสิทธิ์ แล้วกดปุ่ม "ปิดสิทธิ" เฉพาะรายที่ระบุ — ติดตั้งครั้งเดียวด้วย j2claim-auto-setup.reg
-  const skipList = [...(dc?.notdone || []), ...(dc?.noclaim || [])].map((x) => x.v); // รายที่เว็บรู้ว่ายังไม่พร้อม — สคริปต์จะข้าม นอกนั้นที่ปุ่มปิดสิทธิ์กดได้และเป็นของวันนี้ = ปิดทั้งหมด
-  const autoUrl = () => `j2claimauto://close?d=${day}&x=${skipList.join(',')}`;
+  const autoUrl = () => `j2claimauto://close?d=${day}`;
   const copyCmd = () => { navigator.clipboard?.writeText(cmdText()).catch(() => {}); setBulkCopied(true); setTimeout(() => setBulkCopied(false), 4000); };
   const closeNow = () => { launch(autoUrl()); setSent(true); setTimeout(() => setSent(false), 90000); };
 
@@ -89,6 +89,12 @@ export default function DailyClose() {
       <section className="card special-blink space-y-3 !border-4 !border-rose-500 p-5">
         {dc === undefined ? <p className="text-sm text-slate-500">กำลังโหลด...</p> : (
           <>
+            {dc && (
+              <div className={`rounded-xl px-4 py-3 text-center text-lg font-bold ${pendingTotal > 0 ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800'}`}>
+                {pendingTotal > 0 ? `⏳ ค้างปิดสิทธิ์ ${pendingTotal} ราย` : '✅ ปิดสิทธิ์ครบทุกรายแล้ว'}
+                {pendingTotal > 0 && <span className="ml-2 text-sm font-medium">(พร้อมปิด {c.ready || 0} · ยังไม่เสร็จสิ้น {c.notdone || 0} · ยังไม่มี Claim Code {c.noclaim || 0})</span>}
+              </div>
+            )}
             <button type="button" onClick={closeNow} className="flex w-full items-center justify-center gap-4 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 px-4 py-6 text-white shadow-xl transition hover:brightness-110 active:scale-[0.99]">
               <Lock className="h-12 w-12 shrink-0" />
               <span className="text-left leading-tight"><span className="block text-3xl font-extrabold">{readyList.length > 0 ? `ปิดสิทธิ์ ${readyList.length} ราย` : 'ตรวจและปิดสิทธิ์วันนี้'}</span><span className="block text-base font-medium text-white/90">กดที่นี่ · เปิด J2Claim แล้วปิดสิทธิ์ให้อัตโนมัติ{readyList.length === 0 ? ' (โปรแกรมตรวจรายการในตารางเอง)' : ''}</span></span>
