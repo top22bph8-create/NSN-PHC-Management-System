@@ -3,9 +3,11 @@
 // หน้านี้ "ตรวจสอบ" งานคัดกรองทุกโครงการ (NCD / Hep / สาวไทยแก้มแดง) ที่นำเข้า JHCIS วันนี้ จากข้อมูลจริงในระบบ
 // แล้วพาทำขั้นตอนปิดสิทธิ์ต่อ — การปิดสิทธิ์จริงทำในโปรแกรม J2Claim บนเครื่อง JHCIS (ส่งข้อมูลไป สปสช. ย้อนคืนไม่ได้)
 // จึงไม่ปิดอัตโนมัติจากหน้าเว็บ ผู้อำนวยการสั่ง/ยืนยันทุกรอบ
+// รายการ "พร้อมปิดสิทธิ์" มาจากเครื่อง JHCIS (closeready-push.bat → Cloud Function ingestCloseReady → dailyClose/{วันที่}) ไม่มีชื่อ/เลขบัตร
+// ปุ่ม "ปิดสิทธิ์แบบกลุ่ม" คัดลอกคำสั่งพร้อมเลขวิสิตทั้งหมดไปวางในแชทกับ Claude เพื่อปิดผ่าน J2Claim ทีเดียวทั้งกลุ่ม
 import { useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
-import { AlertTriangle, CheckCircle2, ClipboardCopy, ShieldCheck } from 'lucide-react';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
+import { AlertTriangle, CheckCircle2, ClipboardCopy, Lock, ShieldCheck } from 'lucide-react';
 import { db } from '../firebase';
 import { PageHeader } from '../components/Logo';
 import { todayStr } from '../lib/thai';
@@ -23,9 +25,9 @@ const STEPS = [
   { k: 'authen', t: 'เปิดสิทธิ์ Authen (QM smart) ของวันนี้', d: 'ทำวันเดียวกับที่ให้บริการ — ในงานคัดกรองกด “เปิดคิว Authen” หรือใช้ปุ่ม ① ล็อกอิน QM แล้วเปิดสิทธิ์' },
   { k: 'import', t: 'นำเข้า JHCIS', d: 'ในหน้างานคัดกรองกด “นำเข้า JHCIS” — วิสิตต้องเป็นวันที่ให้บริการจริง (ห้ามแก้วันให้ตรงกับวัน Authen)' },
   { k: 'claim', t: 'ดึง Claim Code ลง JHCIS', d: 'รัน claim-visits.bat ที่เครื่อง JHCIS (C:\\nsn-sync) ตรวจซ้ำด้วย list-noclaim.bat ให้เหลือ 0 ราย', cmd: 'claim-visits.bat' },
-  { k: 'ready', t: 'ตรวจว่ารายไหนพร้อมปิดสิทธิ์', d: 'รัน ready-to-close.bat — ต้องเป็น “✅ พร้อมปิดสิทธิ์” (เสร็จสิ้น + มี Claim Code + ยังไม่ปิด)', cmd: 'ready-to-close.bat' },
-  { k: 'close', t: 'ปิดสิทธิ์ใน J2Claim', d: 'เมนู ส่ง Claim → ปิดสิทธิ์ส่ง13แฟ้ม สปสช. → ดับเบิลคลิกแถวที่ “เสร็จสิ้น” → กดปุ่ม “ปิดสิทธิ” (หรือสั่ง Claude ในแชทว่า “ปิดสิทธิ์” แล้วยืนยันรายการ)' },
-  { k: 'verify', t: 'ตรวจซ้ำว่าปิดครบ', d: 'รัน ready-to-close.bat อีกรอบ — รายที่ปิดแล้วต้องขึ้น “🔒 ปิดสิทธิ์แล้ว”', cmd: 'ready-to-close.bat' },
+  { k: 'ready', t: 'ส่งรายการพร้อมปิดสิทธิ์ขึ้นหน้านี้', d: 'รัน closeready-push.bat ที่เครื่อง JHCIS — ตรวจเสร็จสิ้น + มี Claim Code + มียอดเรียกเก็บ + ยังไม่ปิด แล้วแสดงในกรอบ “รายการพร้อมปิดสิทธิ์” ด้านบน', cmd: 'closeready-push.bat' },
+  { k: 'close', t: 'ปิดสิทธิ์ใน J2Claim', d: 'กดปุ่ม “ปิดสิทธิ์แบบกลุ่ม” ด้านบน แล้ววางคำสั่งในแชทกับ Claude (ล็อกอิน J2Claim ไว้ก่อน) — หรือทำเองใน J2Claim: ส่ง Claim → ปิดสิทธิ์ส่ง13แฟ้ม สปสช. → ดับเบิลคลิกแถว → กดปุ่ม “ปิดสิทธิ”' },
+  { k: 'verify', t: 'ตรวจซ้ำว่าปิดครบ', d: 'รัน closeready-push.bat อีกรอบ — ช่อง “พร้อมปิด” ต้องเป็น 0 และ “🔒 ปิดแล้ว” เพิ่มขึ้น', cmd: 'closeready-push.bat' },
 ];
 
 export default function DailyClose() {
@@ -34,8 +36,20 @@ export default function DailyClose() {
   const lsKey = `dailyClose:${day}`;
   const [done, setDone] = useState(() => { try { return JSON.parse(localStorage.getItem(lsKey) || '{}'); } catch { return {}; } });
   const [copied, setCopied] = useState('');
+  const [dc, setDc] = useState(undefined); // undefined = กำลังโหลด · null = ยังไม่มีข้อมูลวันนี้
+  useEffect(() => onSnapshot(doc(db, 'dailyClose', day), (x) => setDc(x.exists() ? x.data() : null), () => setDc(null)), [day]);
 
   useEffect(() => onSnapshot(collection(db, 'ncdScreenings'), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setRows([])), []);
+
+  const readyList = useMemo(() => (dc?.ready || []).slice().sort((a, b) => a.v - b.v), [dc]);
+  const sumReady = useMemo(() => readyList.reduce((n, x) => n + (Number(x.a) || 0), 0), [readyList]);
+  const upd = dc?.updatedAt?.toDate ? dc.updatedAt.toDate() : new Date();
+  const ageMin = Math.round((Date.now() - upd.getTime()) / 60000);
+  const [bulkCopied, setBulkCopied] = useState(false);
+  const copyBulk = () => {
+    const txt = `ปิดสิทธิ์แบบกลุ่ม วันที่ ${day} ทั้งหมด ${readyList.length} ราย (ผ่านเงื่อนไข: เสร็จสิ้น + มี Claim Code + มียอดเรียกเก็บ, ยอดรวม ${sumReady.toFixed(2)} บาท)\nวิสิต: ${readyList.map((x) => x.v).join(', ')}\nยืนยันให้ปิดสิทธิ์ทั้งหมดนี้ใน J2Claim ได้เลย`;
+    navigator.clipboard?.writeText(txt).catch(() => {}); setBulkCopied(true); setTimeout(() => setBulkCopied(false), 4000);
+  };
   const toggle = (k) => setDone((p) => { const n = { ...p, [k]: !p[k] }; try { localStorage.setItem(lsKey, JSON.stringify(n)); } catch { /* ไม่เป็นไร */ } return n; });
   const copy = (t) => { navigator.clipboard?.writeText(t).catch(() => {}); setCopied(t); setTimeout(() => setCopied(''), 1500); };
 
@@ -56,6 +70,49 @@ export default function DailyClose() {
   return (
     <div className="space-y-4">
       <PageHeader title="ตรวจสอบบริการและปิดสิทธิ์รายวัน" subtitle={`ประจำวันที่ ${day.split('-').reverse().join('/')} — ให้บริการ · Authen · ปิดสิทธิ์ · Claim Code ต้องเป็นวันเดียวกัน`} />
+
+
+      <section className={`card space-y-3 p-5 ${dc?.counts?.ready ? 'special-blink !border-4 !border-rose-500' : ''}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800"><Lock className="h-5 w-5 text-rose-600" /> รายการพร้อมปิดสิทธิ์วันนี้ (จากฐาน JHCIS)</h2>
+          {dc?.updatedAt && <span className={`text-xs ${ageMin > 30 ? 'font-bold text-amber-700' : 'text-slate-500'}`}>ข้อมูลเมื่อ {upd.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.{ageMin > 30 ? ' (เก่ากว่า 30 นาที — รีเฟรชก่อนปิด)' : ''}</span>}
+        </div>
+        {dc === undefined ? <p className="text-sm text-slate-500">กำลังโหลด...</p> : dc === null ? (
+          <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">ยังไม่มีข้อมูลของวันนี้ — ที่เครื่อง JHCIS ดับเบิลคลิก <b>closeready-push.bat</b> (โฟลเดอร์ C:\nsn-sync) แล้วหน้านี้จะแสดงรายการให้เอง</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
+              {[['✅ พร้อมปิด', dc.counts?.ready, 'bg-emerald-50 text-emerald-700'], ['💲 ยอดเรียกเก็บ 0', dc.counts?.nomoney, 'bg-amber-50 text-amber-700'], ['⚠️ ไม่มี Claim Code', dc.counts?.noclaim, 'bg-orange-50 text-orange-700'], ['⏳ ยังไม่เสร็จสิ้น', dc.counts?.notdone, 'bg-sky-50 text-sky-700'], ['🔒 ปิดแล้ว', dc.counts?.closed, 'bg-slate-100 text-slate-600']].map(([l, v, t]) => (
+                <div key={l} className={`rounded-lg p-2 ${t}`}><div className="text-2xl font-extrabold tabular-nums">{v || 0}</div><div className="text-[11px]">{l}</div></div>
+              ))}
+            </div>
+            {readyList.length > 0 ? (
+              <>
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-emerald-200">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 bg-emerald-50 text-left text-emerald-800"><tr><th className="p-2">วิสิต</th><th className="p-2">เวลา</th><th className="p-2">สิทธิ</th><th className="p-2 text-right">ยอดเรียกเก็บ</th></tr></thead>
+                    <tbody>{readyList.map((x) => <tr key={x.v} className="border-t border-emerald-100"><td className="p-2 font-mono">{x.v}</td><td className="p-2">{x.t}</td><td className="p-2">{x.r || '-'}</td><td className="p-2 text-right tabular-nums">{Number(x.a).toFixed(2)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+                <button type="button" onClick={copyBulk} className="btn btn-primary w-full !py-3 text-base font-extrabold">
+                  <Lock className="h-5 w-5" /> {bulkCopied ? 'คัดลอกคำสั่งแล้ว — วางในแชทกับ Claude ได้เลย' : `ปิดสิทธิ์แบบกลุ่ม ${readyList.length} ราย (ยอดรวม ${sumReady.toFixed(2)} บาท)`}
+                </button>
+                <p className="text-xs text-slate-500">กดแล้วระบบคัดลอกคำสั่ง “ปิดสิทธิ์แบบกลุ่ม” พร้อมเลขวิสิตทั้งหมดให้ — นำไปวางส่งในแชทกับ Claude ผมจะเปิด J2Claim ปิดสิทธิ์ทีละรายจนครบแล้วรายงานผล (ปิดเฉพาะรายที่เสร็จสิ้น + มี Claim Code + มียอดเรียกเก็บ และวันให้บริการเป็นวันนี้)</p>
+              </>
+            ) : <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">ตอนนี้ยังไม่มีรายที่พร้อมปิดสิทธิ์ (ต้องเสร็จสิ้น + มี Claim Code + มียอดเรียกเก็บ)</p>}
+            {(dc.counts?.nomoney > 0 || dc.counts?.noclaim > 0) && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                {dc.counts?.noclaim > 0 && <div>⚠️ วิสิต {(dc.noclaim || []).map((x) => x.v).join(', ')} <b>ยังไม่มี Claim Code</b> — รัน claim-visits.bat ก่อน</div>}
+                {dc.counts?.nomoney > 0 && <div>💲 วิสิต {(dc.nomoney || []).map((x) => x.v).join(', ')} เสร็จสิ้นและมี Claim Code แต่<b>ยอดเรียกเก็บเป็น 0/ว่าง</b> — ไม่รวมในปุ่มกลุ่ม ตรวจในฐาน JHCIS ก่อน</div>}
+              </div>
+            )}
+          </>
+        )}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span>รีเฟรชรายการ: ที่เครื่อง JHCIS ดับเบิลคลิก</span>
+          <button type="button" onClick={() => copy('closeready-push.bat')} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-700 hover:bg-slate-200"><ClipboardCopy className="h-3 w-3" /> {copied === 'closeready-push.bat' ? 'คัดลอกแล้ว' : 'closeready-push.bat'}</button>
+        </div>
+      </section>
 
       <section className="card space-y-3 p-5">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800"><ShieldCheck className="h-5 w-5 text-emerald-600" /> ตรวจสอบบริการวันนี้ (ทุกโครงการคัดกรอง)</h2>
